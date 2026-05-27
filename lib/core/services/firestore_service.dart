@@ -136,10 +136,10 @@ class FirestoreService {
         partialCompletion: d['partialCompletion'] as bool? ?? false,
         notificationsEnabled:
             d['notificationsEnabled'] as bool? ?? true,
-        notificationStartHour: d['notificationStartHour'] as int? ?? 9,
-        notificationStartMinute: d['notificationStartMinute'] as int? ?? 0,
-        notificationEndHour: d['notificationEndHour'] as int? ?? 18,
-        notificationEndMinute: d['notificationEndMinute'] as int? ?? 0,
+        notificationStartHour: d['notificationStartHour'] as int? ?? 6,
+        notificationStartMinute: d['notificationStartMinute'] as int? ?? 30,
+        notificationEndHour: d['notificationEndHour'] as int? ?? 0,
+        notificationEndMinute: d['notificationEndMinute'] as int? ?? 30,
         notificationDays: d['notificationDays'] != null
             ? Set<int>.from(
                 (d['notificationDays'] as List<dynamic>).cast<int>())
