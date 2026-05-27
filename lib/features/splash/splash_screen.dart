@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +18,6 @@ class SplashScreen extends ConsumerStatefulWidget {
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _loaderController;
-  Timer? _navTimer;
 
   @override
   void initState() {
@@ -30,28 +28,39 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       duration: const Duration(milliseconds: 1500),
     )..forward();
 
-    _navTimer = Timer(const Duration(milliseconds: 1500), _navigate);
+    _waitAndNavigate();
   }
 
-  void _navigate() {
-    if (!mounted) return;
+  Future<void> _waitAndNavigate() async {
+    // Wait for both: animation to finish AND Firebase to confirm auth state.
+    // authStateChanges().first always emits immediately with the current state,
+    // so this never hangs — it just guarantees we don't read a stale null.
+    User? firebaseUser;
+    await Future.wait([
+      Future.delayed(const Duration(milliseconds: 1500)),
+      FirebaseAuth.instance.authStateChanges().first.then((user) {
+        firebaseUser = user;
+      }),
+    ]);
+    if (mounted) _navigate(firebaseUser);
+  }
+
+  void _navigate(User? firebaseUser) {
     final prefs = ref.read(sharedPreferencesProvider);
     final onboardingDone = prefs.getBool('onboarding_complete') ?? false;
-    final isLoggedIn = prefs.getBool('is_logged_in') ?? false;
 
     if (!onboardingDone) {
-      context.go('/onboarding/philosophy'); // First-time user
-    } else if (!isLoggedIn) {
-      context.go('/onboarding/account');   // Returning user, logged out
+      context.go('/onboarding/philosophy');
+    } else if (firebaseUser == null) {
+      context.go('/onboarding/account');
     } else {
-      context.go('/home');                 // Returning user, logged in
+      context.go('/home');
     }
   }
 
   @override
   void dispose() {
     _loaderController.dispose();
-    _navTimer?.cancel();
     super.dispose();
   }
 
