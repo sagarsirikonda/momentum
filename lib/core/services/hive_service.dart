@@ -1,0 +1,149 @@
+import 'dart:convert';
+
+import 'package:hive_flutter/hive_flutter.dart';
+
+import '../models/daily_log_model.dart';
+import '../models/recovery_task_model.dart';
+import '../models/routine_model.dart';
+import '../models/streak_model.dart';
+import '../models/task_model.dart';
+import '../models/user_settings_model.dart';
+
+class HiveService {
+  HiveService._();
+  static final HiveService instance = HiveService._();
+
+  late Box<String> _tasks;
+  late Box<String> _routines;
+  late Box<String> _streak;
+  late Box<String> _settings;
+  late Box<String> _logs;
+  late Box<String> _meta;
+  late Box<String> _recovery;
+
+  Future<void> openBoxes() async {
+    _tasks = await Hive.openBox<String>('tasks');
+    _routines = await Hive.openBox<String>('routines');
+    _streak = await Hive.openBox<String>('streak');
+    _settings = await Hive.openBox<String>('settings');
+    _logs = await Hive.openBox<String>('logs');
+    _meta = await Hive.openBox<String>('meta');
+    _recovery = await Hive.openBox<String>('recovery');
+  }
+
+  bool get isEmpty =>
+      _tasks.isEmpty && _routines.isEmpty && _streak.isEmpty && _settings.isEmpty;
+
+  // ── Tasks ────────────────────────────────────────────────────────────────────
+
+  List<TaskModel> getTasks() {
+    return _tasks.values
+        .map((j) => TaskModel.fromJson(jsonDecode(j) as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
+  Future<void> saveTask(TaskModel task) =>
+      _tasks.put(task.id, jsonEncode(task.toJson()));
+
+  Future<void> deleteTask(String id) => _tasks.delete(id);
+
+  Future<void> clearTasks() => _tasks.clear();
+
+  // ── Routines ─────────────────────────────────────────────────────────────────
+
+  List<RoutineModel> getRoutines() {
+    return _routines.values
+        .map((j) => RoutineModel.fromJson(jsonDecode(j) as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
+  Future<void> saveRoutine(RoutineModel routine) =>
+      _routines.put(routine.id, jsonEncode(routine.toJson()));
+
+  Future<void> deleteRoutine(String id) => _routines.delete(id);
+
+  Future<void> clearRoutines() => _routines.clear();
+
+  // ── Streak ───────────────────────────────────────────────────────────────────
+
+  StreakData? getStreak() {
+    final j = _streak.get('data');
+    if (j == null) return null;
+    return StreakData.fromJson(jsonDecode(j) as Map<String, dynamic>);
+  }
+
+  Future<void> saveStreak(StreakData streak) =>
+      _streak.put('data', jsonEncode(streak.toJson()));
+
+  // ── Settings ─────────────────────────────────────────────────────────────────
+
+  UserSettings? getSettings() {
+    final j = _settings.get('data');
+    if (j == null) return null;
+    return UserSettings.fromJson(jsonDecode(j) as Map<String, dynamic>);
+  }
+
+  Future<void> saveSettings(UserSettings settings) =>
+      _settings.put('data', jsonEncode(settings.toJson()));
+
+  // ── Daily Logs ───────────────────────────────────────────────────────────────
+
+  DailyLog? getLog(String date) {
+    final j = _logs.get(date);
+    if (j == null) return null;
+    return DailyLog.fromJson(jsonDecode(j) as Map<String, dynamic>);
+  }
+
+  Future<void> saveLog(DailyLog log) =>
+      _logs.put(log.date, jsonEncode(log.toJson()));
+
+  List<DailyLog> getAllLogs() {
+    return _logs.values
+        .map((j) => DailyLog.fromJson(jsonDecode(j) as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  Future<void> clearLogs() => _logs.clear();
+
+  // ── Meta ─────────────────────────────────────────────────────────────────────
+
+  DateTime? getLastSyncAt() {
+    final iso = _meta.get('lastSyncAt');
+    if (iso == null) return null;
+    return DateTime.tryParse(iso);
+  }
+
+  Future<void> setLastSyncAt(DateTime dt) =>
+      _meta.put('lastSyncAt', dt.toIso8601String());
+
+  // ── Recovery Tasks ───────────────────────────────────────────────────────────
+
+  List<RecoveryTask> getRecoveryTasks() {
+    return _recovery.values
+        .map((j) => RecoveryTask.fromJson(jsonDecode(j) as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.assignedDate.compareTo(b.assignedDate));
+  }
+
+  Future<void> saveRecoveryTask(RecoveryTask task) =>
+      _recovery.put(task.id, jsonEncode(task.toJson()));
+
+  Future<void> deleteRecoveryTask(String id) => _recovery.delete(id);
+
+  Future<void> clearRecoveryTasks() => _recovery.clear();
+
+  // ── Bulk ─────────────────────────────────────────────────────────────────────
+
+  Future<void> clearAll() => Future.wait([
+        _tasks.clear(),
+        _routines.clear(),
+        _streak.clear(),
+        _settings.clear(),
+        _logs.clear(),
+        _meta.clear(),
+        _recovery.clear(),
+      ]);
+}
