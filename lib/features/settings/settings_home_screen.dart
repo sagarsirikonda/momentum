@@ -79,7 +79,17 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
     if (uid == null || _syncing) return;
     setState(() => _syncing = true);
     try {
-      await SyncService.instance.push(uid);
+      if (HiveService.instance.isEmpty) {
+        // No local data — pull from cloud instead of pushing empty state
+        await SyncService.instance.pull(uid);
+        ref.invalidate(tasksProvider);
+        ref.invalidate(routinesProvider);
+        ref.invalidate(streakProvider);
+        ref.invalidate(userSettingsProvider);
+        ref.invalidate(dailyLogsProvider);
+      } else {
+        await SyncService.instance.push(uid);
+      }
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -218,7 +228,7 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                   const SizedBox(height: 24),
                   Center(
                     child: Text(
-                      '1.0.2',
+                      '2.1.1',
                       style: AppTextStyles.caption,
                     ),
                   ),

@@ -119,6 +119,15 @@ class NotificationService {
     final reminderAt = task.reminderAt;
     if (reminderAt == null || reminderAt.isBefore(DateTime.now())) return '';
 
+    // Respect active days preference
+    if (!settings.notificationDays.contains(reminderAt.weekday)) return '';
+
+    // Respect active hours window (supports cross-midnight ranges)
+    final reminderMinutes = reminderAt.hour * 60 + reminderAt.minute;
+    final windowStart = settings.notificationStartHour * 60 + settings.notificationStartMinute;
+    final windowEnd = settings.notificationEndHour * 60 + settings.notificationEndMinute;
+    if (!_inWindow(reminderMinutes, windowStart, windowEnd)) return '';
+
     final androidPlugin = _plugin
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
@@ -249,6 +258,17 @@ class NotificationService {
     );
   }
 
+  // Returns true if [minutes] falls within [windowStart, windowEnd).
+  // Handles cross-midnight ranges (e.g. 06:30–00:30) where end < start.
+  bool _inWindow(int minutes, int windowStart, int windowEnd) {
+    if (windowEnd > windowStart) {
+      return minutes >= windowStart && minutes < windowEnd;
+    } else {
+      // Cross-midnight: valid if after start OR before end
+      return minutes >= windowStart || minutes < windowEnd;
+    }
+  }
+
   // Find the next datetime (within 7 days) at [hour:minute] on an allowed
   // weekday that falls within the user's notification window.
   DateTime? _nextOccurrence({
@@ -263,7 +283,7 @@ class NotificationService {
     final timeMinutes = hour * 60 + minute;
     final windowStart = startHour * 60 + startMinute;
     final windowEnd = endHour * 60 + endMinute;
-    if (timeMinutes < windowStart || timeMinutes >= windowEnd) return null;
+    if (!_inWindow(timeMinutes, windowStart, windowEnd)) return null;
     final now = DateTime.now();
     for (var i = 0; i < 7; i++) {
       final candidate =

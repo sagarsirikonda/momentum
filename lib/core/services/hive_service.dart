@@ -32,7 +32,7 @@ class HiveService {
   }
 
   bool get isEmpty =>
-      _tasks.isEmpty && _routines.isEmpty && _streak.isEmpty && _settings.isEmpty;
+      _tasks.isEmpty && _routines.isEmpty && _streak.isEmpty;
 
   // ── Tasks ────────────────────────────────────────────────────────────────────
 
