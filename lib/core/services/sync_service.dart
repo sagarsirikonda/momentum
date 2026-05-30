@@ -23,6 +23,7 @@ class SyncService {
       fs.batchSaveTasks(uid, hive.getTasks()),
       fs.batchSaveRoutines(uid, hive.getRoutines()),
       fs.batchSaveLogs(uid, hive.getAllLogs()),
+      fs.batchSaveRepeatTemplates(uid, hive.getRepeatTemplates()),
     ]);
 
     final settings = hive.getSettings();
@@ -52,7 +53,12 @@ class SyncService {
     final routines = results[1] as List<RoutineModel>;
     final logs = results[2] as List<DailyLog>;
     final streak = results[3] as StreakData;
-    final settings = results[4] as UserSettings;
+    final cloudSettings = results[4] as UserSettings;
+    final templates = await fs.allRepeatTemplates(uid);
+
+    // Preserve local settings if they exist — the user may have just configured
+    // them during onboarding. clearAll() would wipe them otherwise.
+    final localSettings = hive.getSettings();
 
     await hive.clearAll();
 
@@ -60,15 +66,21 @@ class SyncService {
       ...tasks.map(hive.saveTask),
       ...routines.map(hive.saveRoutine),
       ...logs.map(hive.saveLog),
+      ...templates.map(hive.saveRepeatTemplate),
     ]);
     await hive.saveStreak(streak);
-    await hive.saveSettings(settings);
+    await hive.saveSettings(localSettings ?? cloudSettings);
     await hive.setLastSyncAt(DateTime.now());
   }
 
-  /// Silently pushes in the background if more than 12 hours have passed
-  /// since the last sync. Fire-and-forget — caller does not await.
+  /// Silently syncs in the background if more than 12 hours have passed
+  /// since the last sync. Pulls if Hive is empty; pushes otherwise.
+  /// Fire-and-forget — caller does not await.
   void autoSyncIfNeeded(String uid) {
+    if (HiveService.instance.isEmpty) {
+      pull(uid).ignore();
+      return;
+    }
     final lastSync = HiveService.instance.getLastSyncAt();
     if (lastSync == null || DateTime.now().difference(lastSync).inHours >= 12) {
       push(uid).ignore();

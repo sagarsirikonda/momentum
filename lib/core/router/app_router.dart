@@ -28,6 +28,7 @@ import '../../features/stats/log_sheet_screen.dart';
 import '../../features/stats/record_history_screen.dart';
 import '../../features/stats/period_summary_screen.dart';
 import '../../features/stats/insights_screen.dart';
+import '../../features/settings/repeat_templates_screen.dart';
 import '../../features/settings/settings_home_screen.dart';
 import '../../features/settings/notification_settings_screen.dart';
 import '../../features/settings/subscription_screen.dart';
@@ -219,6 +220,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/settings/delete-account',
         parentNavigatorKey: _rootNavKey,
         builder: (_, __) => const AccountDeletionScreen(),
+      ),
+      GoRoute(
+        path: '/settings/repeat-templates',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, __) => const RepeatTemplatesScreen(),
       ),
       GoRoute(
         path: '/data-cleared',

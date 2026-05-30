@@ -64,6 +64,7 @@ class RoutineModel {
   final TimeOfDayModel? plannedEnd;
   final List<RoutineLog> recentLogs;
   final DateTime createdAt;
+  final Set<int> activeDays; // 1=Mon..7=Sun
 
   const RoutineModel({
     required this.id,
@@ -74,7 +75,10 @@ class RoutineModel {
     this.plannedEnd,
     this.recentLogs = const [],
     required this.createdAt,
+    this.activeDays = const {1, 2, 3, 4, 5, 6, 7},
   });
+
+  bool isActiveToday() => activeDays.contains(DateTime.now().weekday);
 
   int get totalMinutes => durationHours * 60 + durationMinutes;
 
@@ -101,6 +105,7 @@ class RoutineModel {
     TimeOfDayModel? plannedEnd,
     List<RoutineLog>? recentLogs,
     DateTime? createdAt,
+    Set<int>? activeDays,
   }) {
     return RoutineModel(
       id: id ?? this.id,
@@ -111,6 +116,7 @@ class RoutineModel {
       plannedEnd: plannedEnd ?? this.plannedEnd,
       recentLogs: recentLogs ?? this.recentLogs,
       createdAt: createdAt ?? this.createdAt,
+      activeDays: activeDays ?? this.activeDays,
     );
   }
 
@@ -123,6 +129,7 @@ class RoutineModel {
         'plannedEnd': plannedEnd?.toJson(),
         'recentLogs': recentLogs.map((l) => l.toJson()).toList(),
         'createdAt': createdAt.toIso8601String(),
+        'activeDays': activeDays.toList(),
       };
 
   factory RoutineModel.fromJson(Map<String, dynamic> json) => RoutineModel(
@@ -142,5 +149,8 @@ class RoutineModel {
             .map((e) => RoutineLog.fromJson(e as Map<String, dynamic>))
             .toList(),
         createdAt: DateTime.parse(json['createdAt'] as String),
+        activeDays: json['activeDays'] != null
+            ? Set<int>.from((json['activeDays'] as List<dynamic>).cast<int>())
+            : const {1, 2, 3, 4, 5, 6, 7},
       );
 }

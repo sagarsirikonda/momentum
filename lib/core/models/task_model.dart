@@ -17,6 +17,7 @@ class TaskModel {
   final int? carriedDays;
   final DateTime? scheduledDate;
   final DateTime? reminderAt;
+  final String? templateId; // links to a RepeatTemplate if created from one
 
   const TaskModel({
     required this.id,
@@ -30,6 +31,7 @@ class TaskModel {
     this.carriedDays,
     this.scheduledDate,
     this.reminderAt,
+    this.templateId,
   });
 
   TaskModel copyWith({
@@ -49,6 +51,8 @@ class TaskModel {
     bool clearScheduledDate = false,
     DateTime? reminderAt,
     bool clearReminderAt = false,
+    String? templateId,
+    bool clearTemplateId = false,
   }) {
     return TaskModel(
       id: id ?? this.id,
@@ -63,6 +67,7 @@ class TaskModel {
       scheduledDate:
           clearScheduledDate ? null : (scheduledDate ?? this.scheduledDate),
       reminderAt: clearReminderAt ? null : (reminderAt ?? this.reminderAt),
+      templateId: clearTemplateId ? null : (templateId ?? this.templateId),
     );
   }
 
@@ -78,6 +83,7 @@ class TaskModel {
         'carriedDays': carriedDays,
         'scheduledDate': scheduledDate?.toIso8601String(),
         'reminderAt': reminderAt?.toIso8601String(),
+        'templateId': templateId,
       };
 
   factory TaskModel.fromJson(Map<String, dynamic> json) => TaskModel(
@@ -98,5 +104,6 @@ class TaskModel {
         reminderAt: json['reminderAt'] != null
             ? DateTime.parse(json['reminderAt'] as String)
             : null,
+        templateId: json['templateId'] as String?,
       );
 }

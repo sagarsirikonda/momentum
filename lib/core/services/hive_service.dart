@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import '../models/daily_log_model.dart';
 import '../models/recovery_task_model.dart';
+import '../models/repeat_template_model.dart';
 import '../models/routine_model.dart';
 import '../models/streak_model.dart';
 import '../models/task_model.dart';
@@ -20,6 +21,7 @@ class HiveService {
   late Box<String> _logs;
   late Box<String> _meta;
   late Box<String> _recovery;
+  late Box<String> _templates;
 
   Future<void> openBoxes() async {
     _tasks = await Hive.openBox<String>('tasks');
@@ -29,6 +31,7 @@ class HiveService {
     _logs = await Hive.openBox<String>('logs');
     _meta = await Hive.openBox<String>('meta');
     _recovery = await Hive.openBox<String>('recovery');
+    _templates = await Hive.openBox<String>('repeat_templates');
   }
 
   bool get isEmpty =>
@@ -135,6 +138,40 @@ class HiveService {
 
   Future<void> clearRecoveryTasks() => _recovery.clear();
 
+  // ── Repeat Templates ─────────────────────────────────────────────────────────
+
+  List<RepeatTemplate> getRepeatTemplates() {
+    return _templates.values
+        .map((j) =>
+            RepeatTemplate.fromJson(jsonDecode(j) as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
+  Future<void> saveRepeatTemplate(RepeatTemplate t) =>
+      _templates.put(t.id, jsonEncode(t.toJson()));
+
+  Future<void> deleteRepeatTemplate(String id) => _templates.delete(id);
+
+  Future<void> clearRepeatTemplates() => _templates.clear();
+
+  // ── Daily suggestion state ────────────────────────────────────────────────────
+  // Stored in meta box as 'suggestions_YYYY-MM-DD' → JSON map {templateId: decision}
+
+  Map<String, String> getSuggestionState(String date) {
+    final raw = _meta.get('suggestions_$date');
+    if (raw == null) return {};
+    return Map<String, String>.from(
+        (jsonDecode(raw) as Map).cast<String, String>());
+  }
+
+  Future<void> saveSuggestionDecision(
+      String date, String templateId, String decision) async {
+    final state = getSuggestionState(date);
+    state[templateId] = decision;
+    await _meta.put('suggestions_$date', jsonEncode(state));
+  }
+
   // ── Bulk ─────────────────────────────────────────────────────────────────────
 
   Future<void> clearAll() => Future.wait([
@@ -145,5 +182,6 @@ class HiveService {
         _logs.clear(),
         _meta.clear(),
         _recovery.clear(),
+        _templates.clear(),
       ]);
 }

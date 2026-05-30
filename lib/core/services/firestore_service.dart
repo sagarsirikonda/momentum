@@ -1,9 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../models/task_model.dart';
+import '../models/daily_log_model.dart';
+import '../models/repeat_template_model.dart';
 import '../models/routine_model.dart';
 import '../models/streak_model.dart';
+import '../models/task_model.dart';
 import '../models/user_settings_model.dart';
-import '../models/daily_log_model.dart';
 
 class FirestoreService {
   FirestoreService._();
@@ -42,6 +43,7 @@ class FirestoreService {
             : null,
         'reminderAt':
             t.reminderAt != null ? Timestamp.fromDate(t.reminderAt!) : null,
+        'templateId': t.templateId,
       };
 
   TaskModel _taskFromDoc(
@@ -65,6 +67,7 @@ class FirestoreService {
       reminderAt: d['reminderAt'] != null
           ? (d['reminderAt'] as Timestamp).toDate()
           : null,
+      templateId: d['templateId'] as String?,
     );
   }
 
@@ -78,6 +81,7 @@ class FirestoreService {
         'plannedEnd': r.plannedEnd?.toJson(),
         'recentLogs': r.recentLogs.map((l) => l.toJson()).toList(),
         'createdAt': Timestamp.fromDate(r.createdAt),
+        'activeDays': r.activeDays.toList(),
       };
 
   RoutineModel _routineFromDoc(
@@ -104,6 +108,9 @@ class FirestoreService {
           : const [],
       createdAt:
           (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      activeDays: d['activeDays'] != null
+          ? Set<int>.from((d['activeDays'] as List<dynamic>).cast<int>())
+          : const {1, 2, 3, 4, 5, 6, 7},
     );
   }
 
@@ -276,6 +283,7 @@ class FirestoreService {
       deleteAllTasks(uid),
       deleteAllRoutines(uid),
       deleteAllLogs(uid),
+      deleteAllRepeatTemplates(uid),
       _settings(uid).delete(),
       _streak(uid).delete(),
     ]);
@@ -402,4 +410,39 @@ class FirestoreService {
         {'isPro': isPro},
         SetOptions(merge: true),
       );
+
+  // ── Repeat Templates ─────────────────────────────────────────────────────────
+
+  CollectionReference<Map<String, dynamic>> _repeatTemplates(String uid) =>
+      _db.collection('users').doc(uid).collection('repeat_templates');
+
+  Future<List<RepeatTemplate>> allRepeatTemplates(String uid) async {
+    final snap = await _repeatTemplates(uid).get();
+    return snap.docs
+        .map((d) => RepeatTemplate.fromJson({...d.data(), 'id': d.id}))
+        .toList();
+  }
+
+  Future<void> batchSaveRepeatTemplates(
+      String uid, List<RepeatTemplate> templates) async {
+    final col = _repeatTemplates(uid);
+    for (var i = 0; i < templates.length; i += 400) {
+      final chunk =
+          templates.sublist(i, (i + 400).clamp(0, templates.length));
+      final batch = _db.batch();
+      for (final t in chunk) {
+        batch.set(col.doc(t.id), t.toJson());
+      }
+      await batch.commit();
+    }
+  }
+
+  Future<void> deleteAllRepeatTemplates(String uid) async {
+    final batch = _db.batch();
+    final docs = await _repeatTemplates(uid).get();
+    for (final doc in docs.docs) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
+  }
 }
