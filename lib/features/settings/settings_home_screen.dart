@@ -78,21 +78,48 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
     final uid = ref.read(currentUserProvider).value?.uid;
     if (uid == null || _syncing) return;
     setState(() => _syncing = true);
+    String? errorMessage;
     try {
       if (HiveService.instance.isEmpty) {
-        // No local data — pull from cloud instead of pushing empty state
         await SyncService.instance.pull(uid);
-        ref.invalidate(tasksProvider);
-        ref.invalidate(routinesProvider);
-        ref.invalidate(streakProvider);
-        ref.invalidate(userSettingsProvider);
-        ref.invalidate(dailyLogsProvider);
+        _invalidateAll();
       } else {
         await SyncService.instance.push(uid);
       }
+    } catch (e) {
+      errorMessage = e.toString();
     } finally {
-      if (mounted) setState(() => _syncing = false);
+      if (mounted) {
+        setState(() => _syncing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              errorMessage != null
+                  ? 'Sync failed: $errorMessage'
+                  : 'Sync complete',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textPrimary,
+              ),
+            ),
+            backgroundColor: errorMessage != null
+                ? AppColors.error
+                : AppColors.surfaceElevated,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     }
+  }
+
+  void _invalidateAll() {
+    ref.invalidate(tasksProvider);
+    ref.invalidate(routinesProvider);
+    ref.invalidate(streakProvider);
+    ref.invalidate(userSettingsProvider);
+    ref.invalidate(dailyLogsProvider);
+    ref.invalidate(recoveryTasksProvider);
+    ref.invalidate(repeatTemplatesProvider);
   }
 
   String? _lastSyncLabel() {
@@ -146,6 +173,10 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                   _SettingsItem(
                     label: 'Notification settings',
                     onTap: () => context.push('/settings/notifications'),
+                  ),
+                  _SettingsItem(
+                    label: 'Repeat templates',
+                    onTap: () => context.push('/settings/repeat-templates'),
                   ),
                   _SettingsItem(
                     label: 'Pro subscription',
@@ -228,7 +259,7 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                   const SizedBox(height: 24),
                   Center(
                     child: Text(
-                      '2.1.1',
+                      '2.2.1',
                       style: AppTextStyles.caption,
                     ),
                   ),

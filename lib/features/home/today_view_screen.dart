@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/models/recovery_task_model.dart';
+import '../../core/models/repeat_template_model.dart';
 import '../../core/models/routine_model.dart';
 import '../../core/models/task_model.dart';
 import '../../core/providers/app_providers.dart';
@@ -28,12 +29,22 @@ class TodayViewScreen extends ConsumerStatefulWidget {
 class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   bool _upcomingExpanded = false;
   bool _resetChecked = false;
+  bool _suggestionsExpanded = false;
 
   @override
   void initState() {
     super.initState();
-    // Run after the first frame so providers are fully initialised
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkReset());
+    // Handle "Open Task" action tapped while app is in foreground
+    NotificationService.onOpenTask = (taskId) {
+      if (mounted) context.push('/tasks/$taskId');
+    };
+  }
+
+  @override
+  void dispose() {
+    NotificationService.onOpenTask = null;
+    super.dispose();
   }
 
   // Silently request POST_NOTIFICATIONS on Android 13+. This is a runtime
@@ -64,6 +75,8 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
       ref.invalidate(streakProvider);
       ref.invalidate(userSettingsProvider);
       ref.invalidate(dailyLogsProvider);
+      ref.invalidate(recoveryTasksProvider);
+      ref.invalidate(repeatTemplatesProvider);
     } else {
       // Auto-sync: push to Firestore if more than 12 h since last sync
       SyncService.instance.autoSyncIfNeeded(uid);
@@ -97,6 +110,132 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
     if (hadPending && carriedTasks.isNotEmpty && mounted) {
       context.push('/recovery');
     }
+
+    // Handle "Open Task" tapped while app was killed (background isolate wrote
+    // the task ID to SharedPreferences; navigate now that the app is running).
+    final pendingTaskId = prefs.getString('pending_open_task');
+    if (pendingTaskId != null) {
+      await prefs.remove('pending_open_task');
+      if (mounted) context.push('/tasks/$pendingTaskId');
+    }
+
+    // Show suggestion bottom sheet if there are pending suggestions for today
+    final suggestions = ref.read(pendingSuggestionsProvider);
+    if (suggestions.isNotEmpty && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showSuggestionsSheet();
+      });
+    }
+  }
+
+  // ── Suggestion helpers ────────────────────────────────────────────────────
+
+  Future<void> _acceptSuggestion(RepeatTemplate template) async {
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final now = DateTime.now();
+
+    DateTime? reminderAt;
+    if (template.reminderHour != null) {
+      final candidate = DateTime(now.year, now.month, now.day,
+          template.reminderHour!, template.reminderMinute ?? 0);
+      if (candidate.isAfter(now)) reminderAt = candidate;
+    }
+
+    final task = TaskModel(
+      id: newId(),
+      title: template.title,
+      notes: template.notes,
+      effort: template.effort,
+      status: TaskStatus.pending,
+      addedToday: true,
+      createdAt: now,
+      reminderAt: reminderAt,
+    );
+
+    await ref.read(tasksProvider.notifier).addTask(task);
+    if (reminderAt != null) {
+      await NotificationService.instance
+          .scheduleTaskReminder(task, ref.read(userSettingsProvider));
+    }
+
+    await HiveService.instance
+        .saveSuggestionDecision(today, template.id, 'accepted');
+    ref.read(todaySuggestionStateProvider.notifier).update(
+        (s) => {...s, template.id: 'accepted'});
+
+    final updated = template.copyWith(consecutiveSkips: 0);
+    await ref.read(repeatTemplatesProvider.notifier).updateTemplate(updated);
+  }
+
+  Future<void> _skipSuggestion(RepeatTemplate template) async {
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final newSkips = template.consecutiveSkips + 1;
+
+    await HiveService.instance
+        .saveSuggestionDecision(today, template.id, 'skipped');
+    ref.read(todaySuggestionStateProvider.notifier).update(
+        (s) => {...s, template.id: 'skipped'});
+
+    final updated = template.copyWith(consecutiveSkips: newSkips);
+    await ref.read(repeatTemplatesProvider.notifier).updateTemplate(updated);
+
+    if (newSkips >= 5 && mounted) {
+      _showPausePrompt(template);
+    }
+  }
+
+  void _showPausePrompt(RepeatTemplate template) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: Text('Pause suggestions?', style: AppTextStyles.headingSmall),
+        content: Text(
+          '"${template.title}" has been skipped 5 times in a row. Pause its suggestions?',
+          style: AppTextStyles.bodyMedium
+              .copyWith(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+            child: Text('Keep suggesting',
+                style:
+                    AppTextStyles.labelLarge.copyWith(color: AppColors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.of(context, rootNavigator: true).pop();
+              final paused = template.copyWith(isPaused: true);
+              await ref
+                  .read(repeatTemplatesProvider.notifier)
+                  .updateTemplate(paused);
+            },
+            child: Text('Pause',
+                style:
+                    AppTextStyles.labelLarge.copyWith(color: AppColors.accent)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSuggestionsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+      ),
+      builder: (_) => _SuggestionsSheet(
+        onAccept: _acceptSuggestion,
+        onSkip: _skipSuggestion,
+      ),
+    );
   }
 
   @override
@@ -105,9 +244,11 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
     final upcomingTasks = ref.watch(upcomingTasksProvider);
     final carriedTasks = ref.watch(carriedOverTasksProvider);
     final recoveryTasks = ref.watch(activeRecoveryTasksProvider);
-    final routines = ref.watch(routinesProvider);
+    final visibleRecoveryTasks = ref.watch(visibleRecoveryTasksProvider);
+    final routines = ref.watch(todayRoutinesProvider);
     final score = ref.watch(scoreProvider);
     final streak = ref.watch(streakProvider);
+    final pendingSuggestions = ref.watch(pendingSuggestionsProvider);
     final isEmpty = tasks.isEmpty &&
         routines.isEmpty &&
         carriedTasks.isEmpty &&
@@ -161,6 +302,123 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
                           ),
                         ],
                       ).animate().fadeIn(duration: 220.ms, delay: 40.ms),
+
+                      // ── Suggestions collapsible ──────────────────────────
+                      if (pendingSuggestions.isNotEmpty) ...[
+                        const SizedBox(height: 20),
+                        GestureDetector(
+                          onTap: () => setState(() =>
+                              _suggestionsExpanded = !_suggestionsExpanded),
+                          child: Row(
+                            children: [
+                              Text('Suggested for today',
+                                  style: AppTextStyles.labelMedium.copyWith(
+                                      color: AppColors.textSecondary)),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accent.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  '${pendingSuggestions.length}',
+                                  style: AppTextStyles.labelSmall
+                                      .copyWith(color: AppColors.accent),
+                                ),
+                              ),
+                              const Spacer(),
+                              AnimatedRotation(
+                                turns: _suggestionsExpanded ? 0.5 : 0,
+                                duration: const Duration(milliseconds: 200),
+                                child: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_suggestionsExpanded) ...[
+                          const SizedBox(height: 8),
+                          ...pendingSuggestions.map((t) => Padding(
+                                padding:
+                                    const EdgeInsets.only(bottom: 8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(
+                                        color: AppColors.border),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(t.title,
+                                                style:
+                                                    AppTextStyles.bodyLarge),
+                                            const SizedBox(height: 2),
+                                            Text(t.scheduleLabel,
+                                                style: AppTextStyles.caption
+                                                    .copyWith(
+                                                        color: AppColors
+                                                            .textMuted)),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      TextButton(
+                                        onPressed: () => _skipSuggestion(t),
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 6),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize: MaterialTapTargetSize
+                                              .shrinkWrap,
+                                        ),
+                                        child: Text('Skip',
+                                            style: AppTextStyles.labelSmall
+                                                .copyWith(
+                                                    color:
+                                                        AppColors.textMuted)),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      ElevatedButton(
+                                        onPressed: () =>
+                                            _acceptSuggestion(t),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.accent,
+                                          foregroundColor:
+                                              AppColors.background,
+                                          elevation: 0,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 14, vertical: 7),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize: MaterialTapTargetSize
+                                              .shrinkWrap,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                          ),
+                                        ),
+                                        child: Text('Add',
+                                            style:
+                                                AppTextStyles.labelSmall),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )),
+                        ],
+                      ],
 
                       const SizedBox(height: 28),
                     ],
@@ -339,7 +597,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
                 ],
 
                 // ── Recovery Tasks Section ───────────────────────────────────
-                if (recoveryTasks.isNotEmpty) ...[
+                if (visibleRecoveryTasks.isNotEmpty) ...[
                   const SliverToBoxAdapter(child: SizedBox(height: 20)),
                   SliverToBoxAdapter(
                     child: Padding(
@@ -349,20 +607,22 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
                           Text('Recovery tasks',
                               style: AppTextStyles.headingSmall),
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceElevated,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: AppColors.border),
+                          // Badge shows only pending count
+                          if (recoveryTasks.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceElevated,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Text(
+                                '${recoveryTasks.length}',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                    color: AppColors.textSecondary),
+                              ),
                             ),
-                            child: Text(
-                              '${recoveryTasks.length}',
-                              style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.textSecondary),
-                            ),
-                          ),
                         ],
                       ),
                     ).animate().fadeIn(duration: 220.ms, delay: 70.ms),
@@ -382,7 +642,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
                   SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
-                        final task = recoveryTasks[index];
+                        final task = visibleRecoveryTasks[index];
                         return Padding(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                           child: _RecoveryTaskRow(task: task),
@@ -393,7 +653,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
                                 delay: (70 + index * 30).ms)
                             .slideY(begin: 0.04, end: 0);
                       },
-                      childCount: recoveryTasks.length,
+                      childCount: visibleRecoveryTasks.length,
                     ),
                   ),
                 ],
@@ -471,6 +731,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: _SectionHeader(
                       title: 'Routines',
+                      onManage: () => context.push('/routines'),
                       onAdd: () => context.push('/routines/create'),
                     ),
                   ).animate().fadeIn(duration: 220.ms, delay: 80.ms),
@@ -528,8 +789,14 @@ class _SectionHeader extends StatelessWidget {
   final String title;
   final int? count;
   final VoidCallback? onAdd;
+  final VoidCallback? onManage;
 
-  const _SectionHeader({required this.title, this.count, this.onAdd});
+  const _SectionHeader({
+    required this.title,
+    this.count,
+    this.onAdd,
+    this.onManage,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -555,6 +822,18 @@ class _SectionHeader extends StatelessWidget {
           ),
         ],
         const Spacer(),
+        if (onManage != null)
+          GestureDetector(
+            onTap: onManage,
+            child: Text(
+              'Manage',
+              style: AppTextStyles.labelSmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        if (onManage != null && onAdd != null)
+          const SizedBox(width: 12),
         if (onAdd != null)
           GestureDetector(
             onTap: onAdd,
@@ -748,34 +1027,53 @@ class _RecoveryTaskRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final done = task.status == RecoveryStatus.completed;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: done ? AppColors.border.withValues(alpha: 0.4) : AppColors.border,
+        ),
       ),
       child: Row(
         children: [
           GestureDetector(
-            onTap: () =>
-                ref.read(recoveryTasksProvider.notifier).completeTask(task.id),
-            child: Container(
+            onTap: done
+                ? null
+                : () => ref
+                    .read(recoveryTasksProvider.notifier)
+                    .completeTask(task.id),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
               width: 20,
               height: 20,
               decoration: BoxDecoration(
-                color: Colors.transparent,
+                color: done ? AppColors.accent : Colors.transparent,
                 borderRadius: BorderRadius.circular(2),
                 border: Border.all(
-                  color: AppColors.border,
+                  color: done ? AppColors.accent : AppColors.border,
                   width: 1.5,
                 ),
               ),
+              child: done
+                  ? const Icon(Icons.check_rounded,
+                      size: 14, color: Colors.white)
+                  : null,
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(task.title, style: AppTextStyles.bodyMedium),
+            child: Text(
+              task.title,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: done ? AppColors.textMuted : null,
+                decoration:
+                    done ? TextDecoration.lineThrough : TextDecoration.none,
+                decorationColor: AppColors.textMuted,
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           Container(
@@ -788,7 +1086,9 @@ class _RecoveryTaskRow extends ConsumerWidget {
             child: Text(
               '+${task.points}',
               style: AppTextStyles.caption.copyWith(
-                color: AppColors.accent,
+                color: done
+                    ? AppColors.textMuted
+                    : AppColors.accent,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -917,7 +1217,9 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
           TimeOfDayModel(hour: _endTime!.hour, minute: _endTime!.minute);
       final startMins = _startTime!.hour * 60 + _startTime!.minute;
       final endMins = _endTime!.hour * 60 + _endTime!.minute;
-      minutesLogged = (endMins - startMins).clamp(0, 1440);
+      int diff = endMins - startMins;
+      if (diff < 0) diff += 1440; // cross-midnight (e.g. 11 PM → 12:15 AM)
+      minutesLogged = diff.clamp(0, 1440);
     }
 
     ref.read(routinesProvider.notifier).logTime(
@@ -1151,7 +1453,9 @@ class _RoutineLogPanel extends StatelessWidget {
             Builder(builder: (context) {
               final startMins = startTime!.hour * 60 + startTime!.minute;
               final endMins = endTime!.hour * 60 + endTime!.minute;
-              final diff = (endMins - startMins).clamp(0, 1440);
+              int diff = endMins - startMins;
+              if (diff < 0) diff += 1440; // cross-midnight
+              diff = diff.clamp(0, 1440);
               final h = diff ~/ 60;
               final m = diff % 60;
               return Text(
@@ -1536,6 +1840,138 @@ class _EmptyTodayState extends StatelessWidget {
                     .copyWith(color: AppColors.textSecondary),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Suggestions bottom sheet ──────────────────────────────────────────────────
+
+class _SuggestionsSheet extends ConsumerWidget {
+  final Future<void> Function(RepeatTemplate) onAccept;
+  final Future<void> Function(RepeatTemplate) onSkip;
+
+  const _SuggestionsSheet({required this.onAccept, required this.onSkip});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final suggestions = ref.watch(pendingSuggestionsProvider);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.5,
+      minChildSize: 0.3,
+      maxChildSize: 0.85,
+      expand: false,
+      builder: (_, controller) => Column(
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Text('Suggested for today',
+                    style: AppTextStyles.headingSmall),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text('Dismiss',
+                      style: AppTextStyles.labelMedium
+                          .copyWith(color: AppColors.textMuted)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              'These are from your repeat templates. Add what fits today.',
+              style:
+                  AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: suggestions.isEmpty
+                ? Center(
+                    child: Text('All done!',
+                        style: AppTextStyles.bodyMedium
+                            .copyWith(color: AppColors.textMuted)),
+                  )
+                : ListView.separated(
+                    controller: controller,
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    itemCount: suggestions.length,
+                    separatorBuilder: (_, __) =>
+                        const Divider(color: AppColors.border, height: 1),
+                    itemBuilder: (_, i) {
+                      final t = suggestions[i];
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(t.title,
+                                      style: AppTextStyles.bodyLarge),
+                                  const SizedBox(height: 2),
+                                  Text(t.scheduleLabel,
+                                      style: AppTextStyles.caption.copyWith(
+                                          color: AppColors.textMuted)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            TextButton(
+                              onPressed: () => onSkip(t),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 6),
+                                minimumSize: Size.zero,
+                                tapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text('Skip',
+                                  style: AppTextStyles.labelMedium.copyWith(
+                                      color: AppColors.textMuted)),
+                            ),
+                            const SizedBox(width: 4),
+                            ElevatedButton(
+                              onPressed: () => onAccept(t),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.accent,
+                                foregroundColor: AppColors.background,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 8),
+                                minimumSize: Size.zero,
+                                tapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              child: Text('Add',
+                                  style: AppTextStyles.labelMedium),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

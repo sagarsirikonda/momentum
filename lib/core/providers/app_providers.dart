@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/daily_log_model.dart';
 import '../models/recovery_task_model.dart';
+import '../models/repeat_template_model.dart';
 import '../models/routine_model.dart';
 import '../models/streak_model.dart';
 import '../models/task_model.dart';
@@ -44,8 +45,28 @@ void _noop() {}
 // ── User Settings ─────────────────────────────────────────────────────────────
 
 class UserSettingsNotifier extends StateNotifier<UserSettings> {
-  UserSettingsNotifier()
-      : super(HiveService.instance.getSettings() ?? const UserSettings());
+  UserSettingsNotifier() : super(_loadAndMigrate()) {
+    // Persist migration if it changed the stored values
+    final stored = HiveService.instance.getSettings();
+    if (stored != null && stored != state) {
+      HiveService.instance.saveSettings(state);
+    }
+  }
+
+  static UserSettings _loadAndMigrate() {
+    final s = HiveService.instance.getSettings() ?? const UserSettings();
+    // Migrate old default window (9:00 AM–6:00 PM) to new default (6:30 AM–12:30 AM)
+    if (s.notificationStartHour == 9 && s.notificationStartMinute == 0 &&
+        s.notificationEndHour == 18 && s.notificationEndMinute == 0) {
+      return s.copyWith(
+        notificationStartHour: 6,
+        notificationStartMinute: 30,
+        notificationEndHour: 0,
+        notificationEndMinute: 30,
+      );
+    }
+    return s;
+  }
 
   Future<void> _save() async {
     await HiveService.instance.saveSettings(state);
@@ -395,6 +416,13 @@ class StreakNotifier extends StateNotifier<StreakData> {
   }
 }
 
+final todayRoutinesProvider = Provider<List<RoutineModel>>((ref) {
+  final today = DateTime.now().weekday; // 1=Mon..7=Sun
+  return ref.watch(routinesProvider)
+      .where((r) => r.activeDays.contains(today))
+      .toList();
+});
+
 final streakProvider =
     StateNotifierProvider<StreakNotifier, StreakData>((ref) {
   final uid = ref.watch(currentUserProvider).value?.uid;
@@ -552,6 +580,18 @@ final activeRecoveryTasksProvider = Provider<List<RecoveryTask>>((ref) {
       .toList();
 });
 
+/// Pending tasks + tasks completed today — shown in Today view until daily reset.
+final visibleRecoveryTasksProvider = Provider<List<RecoveryTask>>((ref) {
+  final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  return ref.watch(recoveryTasksProvider).where((t) {
+    if (t.status == RecoveryStatus.pending) return true;
+    if (t.status == RecoveryStatus.completed && t.completedAt != null) {
+      return DateFormat('yyyy-MM-dd').format(t.completedAt!) == today;
+    }
+    return false;
+  }).toList();
+});
+
 // ── Navigation Tab ────────────────────────────────────────────────────────────
 
 final activeTabProvider = StateProvider<int>((ref) => 0);
@@ -616,3 +656,50 @@ final logsForRangeProvider =
       ..sort((a, b) => a.date.compareTo(b.date));
   },
 );
+
+// ── Repeat Templates ──────────────────────────────────────────────────────────
+
+class RepeatTemplatesNotifier extends StateNotifier<List<RepeatTemplate>> {
+  RepeatTemplatesNotifier()
+      : super(HiveService.instance.getRepeatTemplates());
+
+  Future<void> addTemplate(RepeatTemplate t) async {
+    state = [...state, t];
+    await HiveService.instance.saveRepeatTemplate(t);
+  }
+
+  Future<void> updateTemplate(RepeatTemplate t) async {
+    state = state.map((x) => x.id == t.id ? t : x).toList();
+    await HiveService.instance.saveRepeatTemplate(t);
+  }
+
+  Future<void> deleteTemplate(String id) async {
+    state = state.where((t) => t.id != id).toList();
+    await HiveService.instance.deleteRepeatTemplate(id);
+  }
+}
+
+final repeatTemplatesProvider =
+    StateNotifierProvider<RepeatTemplatesNotifier, List<RepeatTemplate>>(
+  (ref) => RepeatTemplatesNotifier(),
+);
+
+// Tracks today's suggestion decisions reactively so the UI updates immediately.
+final todaySuggestionStateProvider =
+    StateProvider<Map<String, String>>((ref) {
+  final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  return HiveService.instance.getSuggestionState(today);
+});
+
+// Templates that match today's weekday and have not yet been acted on.
+final pendingSuggestionsProvider = Provider<List<RepeatTemplate>>((ref) {
+  final templates = ref.watch(repeatTemplatesProvider);
+  final state = ref.watch(todaySuggestionStateProvider);
+  final weekday = DateTime.now().weekday;
+  return templates.where((t) {
+    if (t.isPaused) return false;
+    if (!t.matchesWeekday(weekday)) return false;
+    if (state.containsKey(t.id)) return false;
+    return true;
+  }).toList();
+});

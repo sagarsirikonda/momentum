@@ -27,6 +27,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
   bool _setPlannedTime = false;
   TimeOfDay _startTime = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 9, minute: 0);
+  Set<int> _activeDays = {1, 2, 3, 4, 5, 6, 7};
   bool _isSaving = false;
   bool _initialized = false;
 
@@ -54,6 +55,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
       hour: routine.plannedEnd?.hour ?? 9,
       minute: routine.plannedEnd?.minute ?? 0,
     );
+    _activeDays = Set<int>.from(routine.activeDays);
     _initialized = true;
   }
 
@@ -92,6 +94,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
         plannedEnd: _setPlannedTime
             ? TimeOfDayModel(hour: _endTime.hour, minute: _endTime.minute)
             : null,
+        activeDays: _activeDays,
       );
 
       ref.read(routinesProvider.notifier).updateRoutine(updated);
@@ -378,6 +381,21 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                 ),
               ),
 
+              const SizedBox(height: 24),
+
+              // Active days
+              Text(
+                'Active days',
+                style: AppTextStyles.labelMedium.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ).animate().fadeIn(duration: 200.ms, delay: 90.ms),
+              const SizedBox(height: 10),
+              _RoutineWeekdayPicker(
+                selected: _activeDays,
+                onChanged: (days) => setState(() => _activeDays = days),
+              ).animate().fadeIn(duration: 200.ms, delay: 90.ms),
+
               const SizedBox(height: 32),
 
               // Save / Cancel row
@@ -416,6 +434,61 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ── Routine Weekday Picker ───────────────────────────────────────────────────
+
+class _RoutineWeekdayPicker extends StatelessWidget {
+  final Set<int> selected;
+  final ValueChanged<Set<int>> onChanged;
+
+  const _RoutineWeekdayPicker({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  static const _labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: List.generate(7, (i) {
+        final day = i + 1;
+        final isOn = selected.contains(day);
+        return GestureDetector(
+          onTap: () {
+            final next = Set<int>.from(selected);
+            if (isOn && next.length > 1) {
+              next.remove(day);
+            } else {
+              next.add(day);
+            }
+            onChanged(next);
+          },
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isOn ? AppColors.accent : AppColors.surface,
+              border: Border.all(
+                color: isOn ? AppColors.accent : AppColors.border,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              _labels[i],
+              style: AppTextStyles.labelSmall.copyWith(
+                color: isOn ? AppColors.background : AppColors.textSecondary,
+                fontWeight: isOn ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 }

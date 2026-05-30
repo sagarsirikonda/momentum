@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/models/repeat_template_model.dart';
 import '../../core/models/task_model.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/hive_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -30,6 +32,9 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
   bool _hasReminder = false;
   TimeOfDay? _reminderTime;
   bool _isSaving = false;
+  bool _repeat = false;
+  RepeatSchedule _repeatSchedule = RepeatSchedule.daily;
+  Set<int> _repeatWeekdays = {};
 
   @override
   void initState() {
@@ -87,6 +92,8 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
     setState(() => _isSaving = true);
 
     try {
+      final templateId = _repeat ? const Uuid().v4() : null;
+
       final task = TaskModel(
         id: const Uuid().v4(),
         title: title,
@@ -99,9 +106,32 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
         createdAt: DateTime.now(),
         scheduledDate: _addToday ? null : _scheduledDate,
         reminderAt: _resolveReminderAt(),
+        templateId: templateId,
       );
 
       ref.read(tasksProvider.notifier).addTask(task);
+
+      if (_repeat) {
+        final template = RepeatTemplate(
+          id: templateId!,
+          title: title,
+          notes: task.notes,
+          effort: _effort,
+          schedule: _repeatSchedule,
+          weekdays: Set<int>.from(_repeatWeekdays),
+          createdAt: DateTime.now(),
+          reminderHour: _reminderTime?.hour,
+          reminderMinute: _reminderTime?.minute,
+        );
+        await ref.read(repeatTemplatesProvider.notifier).addTemplate(template);
+        // Mark today as already accepted so the template doesn't show a
+        // duplicate suggestion on the same day the task was created.
+        final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+        await HiveService.instance
+            .saveSuggestionDecision(today, template.id, 'accepted');
+        ref.read(todaySuggestionStateProvider.notifier).update(
+            (s) => {...s, template.id: 'accepted'});
+      }
 
       try {
         final reminderAt = task.reminderAt;
@@ -362,11 +392,80 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
                             ),
                           );
                         }),
+                        if (_effort != TaskEffort.low) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            _effort == TaskEffort.medium
+                                ? 'Repeats at +15m and +45m if not completed'
+                                : 'Repeats at +10m, +30m, and +60m if not completed',
+                            style: AppTextStyles.caption
+                                .copyWith(color: AppColors.textMuted),
+                          ),
+                        ],
                       ],
                     ],
                   ],
                 ),
               ).animate().fadeIn(duration: 200.ms, delay: 120.ms),
+
+              const SizedBox(height: 16),
+
+              // Repeat section
+              _SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Repeat this task',
+                            style: AppTextStyles.labelLarge),
+                        Switch(
+                          value: _repeat,
+                          onChanged: (v) => setState(() => _repeat = v),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Creates a daily suggestion template.',
+                      style: AppTextStyles.caption,
+                    ),
+                    if (_repeat) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _RepeatChip(
+                            label: 'Daily',
+                            selected:
+                                _repeatSchedule == RepeatSchedule.daily,
+                            onTap: () => setState(() {
+                              _repeatSchedule = RepeatSchedule.daily;
+                              _repeatWeekdays = {};
+                            }),
+                          ),
+                          const SizedBox(width: 8),
+                          _RepeatChip(
+                            label: 'Select days',
+                            selected: _repeatSchedule ==
+                                RepeatSchedule.weekdays,
+                            onTap: () => setState(() =>
+                                _repeatSchedule = RepeatSchedule.weekdays),
+                          ),
+                        ],
+                      ),
+                      if (_repeatSchedule == RepeatSchedule.weekdays) ...[
+                        const SizedBox(height: 12),
+                        _WeekdayPicker(
+                          selected: _repeatWeekdays,
+                          onChanged: (days) =>
+                              setState(() => _repeatWeekdays = days),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ).animate().fadeIn(duration: 200.ms, delay: 130.ms),
 
               const SizedBox(height: 32),
 
@@ -472,6 +571,102 @@ class _EffortChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ── Repeat helpers ────────────────────────────────────────────────────────────
+
+class _RepeatChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RepeatChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.15)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(
+            color: selected ? AppColors.accent : AppColors.border,
+            width: selected ? 1.5 : 1.0,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.labelSmall.copyWith(
+            color: selected ? AppColors.accent : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekdayPicker extends StatelessWidget {
+  final Set<int> selected;
+  final ValueChanged<Set<int>> onChanged;
+
+  static const _labels = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+
+  const _WeekdayPicker({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: List.generate(7, (i) {
+        final day = i + 1;
+        final isSelected = selected.contains(day);
+        return GestureDetector(
+          onTap: () {
+            final updated = Set<int>.from(selected);
+            if (isSelected) {
+              updated.remove(day);
+            } else {
+              updated.add(day);
+            }
+            onChanged(updated);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: isSelected ? AppColors.accent : AppColors.border,
+              ),
+            ),
+            child: Center(
+              child: Text(
+                _labels[i],
+                style: AppTextStyles.labelSmall.copyWith(
+                  color: isSelected
+                      ? AppColors.background
+                      : AppColors.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 }

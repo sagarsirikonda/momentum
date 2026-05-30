@@ -86,7 +86,11 @@ class DailyResetService {
             ))
         .toList();
 
-    final logRoutines = routines.map((r) {
+    final closingDayRoutines = routines
+        .where((r) => r.activeDays.contains(closingDate.weekday))
+        .toList();
+
+    final logRoutines = closingDayRoutines.map((r) {
       final todaySessions = r.recentLogs.where((l) {
         return l.date.year == closingDate.year &&
             l.date.month == closingDate.month &&
@@ -182,83 +186,105 @@ class DailyResetService {
 
     final allRecovery = HiveService.instance.getRecoveryTasks();
     final todayStr = DateFormat('yyyy-MM-dd').format(resetDateTime);
-    final dueDateStr = todayStr; // expires at next reset (1-day window)
-
-    // 1. Expire overdue pending recovery tasks
-    final nowExpired = allRecovery
-        .where((t) =>
-            t.status == RecoveryStatus.pending &&
-            t.dueDate.compareTo(todayStr) < 0)
+    final pendingRecovery = allRecovery
+        .where((t) => t.status == RecoveryStatus.pending)
         .toList();
-    for (final t in nowExpired) {
-      await HiveService.instance
-          .saveRecoveryTask(t.copyWith(status: RecoveryStatus.expired));
-    }
 
-    // 2. Update streak: pause on first expiry, countdown to break on subsequent resets
-    final streakAfterExpiry =
+    // 1. Pause streak while recovery tasks are pending.
+    //    Countdown each day they remain incomplete → break after 3 paused days.
+    final currentStreak =
         HiveService.instance.getStreak() ?? const StreakData();
-    if (nowExpired.isNotEmpty) {
-      if (!streakAfterExpiry.isPaused) {
+    // Only pause/break if there's an active streak worth protecting.
+    // A 0-day streak has nothing to protect — skip the mechanism entirely.
+    if (pendingRecovery.isNotEmpty && currentStreak.current > 0) {
+      if (!currentStreak.isPaused) {
         await HiveService.instance.saveStreak(
-          streakAfterExpiry.copyWith(
+          currentStreak.copyWith(
             isPaused: true,
             pauseReason: 'recovery',
             daysRemaining: 3,
           ),
         );
-      }
-    } else if (streakAfterExpiry.isPaused) {
-      final remaining = (streakAfterExpiry.daysRemaining ?? 1) - 1;
-      if (remaining <= 0) {
-        await HiveService.instance.saveStreak(
-          StreakData(
-            current: 0,
-            longest: streakAfterExpiry.longest,
-          ),
-        );
       } else {
-        await HiveService.instance.saveStreak(
-          streakAfterExpiry.copyWith(daysRemaining: remaining),
-        );
+        final remaining = (currentStreak.daysRemaining ?? 1) - 1;
+        if (remaining <= 0) {
+          await HiveService.instance.saveStreak(
+            StreakData(
+              current: 0,
+              longest: currentStreak.longest,
+            ),
+          );
+        } else {
+          await HiveService.instance.saveStreak(
+            currentStreak.copyWith(daysRemaining: remaining),
+          );
+        }
       }
     }
 
-    // 3. Evaluate whether to inject new recovery tasks
+    // 2. Evaluate whether to inject new recovery tasks or upgrade existing ones.
     final allLogs = HiveService.instance.getAllLogs()
       ..sort((a, b) => a.date.compareTo(b.date));
-    final updatedRecovery = HiveService.instance.getRecoveryTasks();
     const engine = RecoveryEngine.instance;
-
-    if (engine.shouldTrigger(
+    final severity = engine.calculateSeverity(
       sortedLogs: allLogs,
-      existingRecovery: updatedRecovery,
-    )) {
-      final severity = engine.calculateSeverity(
+      tasks: tasks,
+      existingRecovery: allRecovery,
+    );
+    final newLevel = engine.levelForSeverity(severity);
+
+    if (pendingRecovery.isEmpty) {
+      // No pending tasks — inject if engine says so
+      if (engine.shouldTrigger(
         sortedLogs: allLogs,
-        tasks: tasks,
-        existingRecovery: updatedRecovery,
-      );
-      final level = engine.levelForSeverity(severity);
-      final usedIds = updatedRecovery.map((t) => t.templateId).toSet();
-      final templates = engine.selectTemplates(
-        level: level,
-        excludeTemplateIds: usedIds,
-      );
-      const uuid = Uuid();
-      for (final template in templates) {
-        final newTask = RecoveryTask(
-          id: uuid.v4(),
-          templateId: template.id,
-          title: template.title,
-          level: template.level,
-          category: template.category,
-          status: RecoveryStatus.pending,
-          assignedDate: todayStr,
-          dueDate: dueDateStr,
+        existingRecovery: allRecovery,
+      )) {
+        await _assignRecoveryTasks(
+          level: newLevel,
+          allRecovery: allRecovery,
+          todayStr: todayStr,
         );
-        await HiveService.instance.saveRecoveryTask(newTask);
       }
+    } else {
+      // Pending tasks exist — upgrade to harder level if warranted
+      final currentLevel =
+          pendingRecovery.map((t) => t.level).reduce((a, b) => a > b ? a : b);
+      if (newLevel > currentLevel) {
+        for (final t in pendingRecovery) {
+          await HiveService.instance.deleteRecoveryTask(t.id);
+        }
+        await _assignRecoveryTasks(
+          level: newLevel,
+          allRecovery: allRecovery,
+          todayStr: todayStr,
+        );
+      }
+    }
+  }
+
+  Future<void> _assignRecoveryTasks({
+    required int level,
+    required List<RecoveryTask> allRecovery,
+    required String todayStr,
+  }) async {
+    const engine = RecoveryEngine.instance;
+    final usedIds = allRecovery.map((t) => t.templateId).toSet();
+    final templates = engine.selectTemplates(
+      level: level,
+      excludeTemplateIds: usedIds,
+    );
+    const uuid = Uuid();
+    for (final template in templates) {
+      await HiveService.instance.saveRecoveryTask(RecoveryTask(
+        id: uuid.v4(),
+        templateId: template.id,
+        title: template.title,
+        level: template.level,
+        category: template.category,
+        status: RecoveryStatus.pending,
+        assignedDate: todayStr,
+        dueDate: todayStr,
+      ));
     }
   }
 
