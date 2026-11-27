@@ -55,6 +55,11 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_launcher_icons: ^0.14.3
 
+# NOTE: Android 8+ uses the hand-made adaptive icon in
+# android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml (with the
+# monochrome layer for Android 13 themed icons). After re-running
+# flutter_launcher_icons, check that file and the drawable/ic_launcher_*.xml
+# vectors are still there.
 flutter_launcher_icons:
   android: true
   ios: false
