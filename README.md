@@ -151,6 +151,9 @@ flutter run
 # Release (Android)
 flutter build apk --release
 
+# Release (Android, one APK per CPU type — install app-arm64-v8a-release.apk on modern phones)
+flutter build apk --release --split-per-abi
+
 # Release (App Bundle for Play Store)
 flutter build appbundle --release
 ```
