@@ -1,22 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
+import 'year_heatmap.dart';
 
 class RecordHistoryScreen extends ConsumerWidget {
   const RecordHistoryScreen({super.key});
 
   static const List<_RangeItem> _ranges = [
-    _RangeItem(label: 'This week',    range: 'this_week',  requiresPro: false),
-    _RangeItem(label: 'Last week',    range: 'last_week',  requiresPro: true),
-    _RangeItem(label: 'This month',   range: 'this_month', requiresPro: false),
-    _RangeItem(label: 'Last month',   range: 'last_month', requiresPro: true),
-    _RangeItem(label: 'Custom range', range: 'custom',     requiresPro: true),
+    _RangeItem(label: 'This week', range: 'this_week', requiresPro: false),
+    _RangeItem(label: 'Last week', range: 'last_week', requiresPro: true),
+    _RangeItem(label: 'This month', range: 'this_month', requiresPro: false),
+    _RangeItem(label: 'Last month', range: 'last_month', requiresPro: true),
+    _RangeItem(label: 'Custom range', range: 'custom', requiresPro: true),
   ];
 
   @override
@@ -39,47 +41,53 @@ class RecordHistoryScreen extends ConsumerWidget {
               Text('Record', style: AppTextStyles.headingLarge),
               const SizedBox(height: 24),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Insights ──────────────────────────────────────
-                    _InsightsListItem(
-                      isPro: isPro,
-                      onTap: isPro
-                          ? () => context.push('/insights')
-                          : () => _showProPrompt(context),
-                    ),
-                    const Divider(
-                        color: AppColors.border, height: 1, thickness: 1),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Period summary',
-                      style: AppTextStyles.labelMedium
-                          .copyWith(color: AppColors.textMuted),
-                    ),
-                    const SizedBox(height: 4),
-                    // ── Period ranges ─────────────────────────────────
-                    ..._ranges.asMap().entries.map((entry) {
-                      final item = entry.value;
-                      final isLast = entry.key == _ranges.length - 1;
-                      final locked = item.requiresPro && !isPro;
-                      return _RangeListItem(
-                        item: item,
-                        locked: locked,
-                        showDivider: !isLast,
-                        onTap: locked
-                            ? () => _showProPrompt(context)
-                            : () => context.push(
-                                  '/record/summary?range=${item.range}',
-                                ),
-                      );
-                    }),
-                    const SizedBox(height: 32),
-                    AppButton.ghost(
-                      label: 'View calendar',
-                      onPressed: () => context.go('/calendar'),
-                    ),
-                  ],
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ── Insights ──────────────────────────────────────
+                      _InsightsListItem(
+                        isPro: isPro,
+                        onTap: isPro
+                            ? () => context.push('/insights')
+                            : () => _showProPrompt(context),
+                      ),
+                      const Divider(
+                          color: AppColors.border, height: 1, thickness: 1),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Period summary',
+                        style: AppTextStyles.labelMedium
+                            .copyWith(color: AppColors.textMuted),
+                      ),
+                      const SizedBox(height: 4),
+                      // ── Period ranges ─────────────────────────────────
+                      ..._ranges.asMap().entries.map((entry) {
+                        final item = entry.value;
+                        final isLast = entry.key == _ranges.length - 1;
+                        final locked = item.requiresPro && !isPro;
+                        return _RangeListItem(
+                          item: item,
+                          locked: locked,
+                          showDivider: !isLast,
+                          onTap: locked
+                              ? () => _showProPrompt(context)
+                              : item.range == 'custom'
+                                  ? () => _pickCustomRange(context)
+                                  : () => context.push(
+                                        '/record/summary?range=${item.range}',
+                                      ),
+                        );
+                      }),
+                      const SizedBox(height: 16),
+                      const Divider(
+                          color: AppColors.border, height: 1, thickness: 1),
+                      const SizedBox(height: 16),
+                      // ── Year heatmap ──────────────────────────────────
+                      const YearHeatmap(),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -87,6 +95,35 @@ class RecordHistoryScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Asks for a start/end date, then opens the summary for that range.
+  Future<void> _pickCustomRange(BuildContext context) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5),
+      lastDate: today,
+      initialDateRange: DateTimeRange(
+        start: today.subtract(const Duration(days: 6)),
+        end: today,
+      ),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: AppColors.accent,
+            surface: AppColors.surface,
+            onSurface: AppColors.textPrimary,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    final fmt = DateFormat('yyyy-MM-dd');
+    context.push('/record/summary?range=custom'
+        '&start=${fmt.format(picked.start)}&end=${fmt.format(picked.end)}');
   }
 
   void _showProPrompt(BuildContext context) {
@@ -164,8 +201,7 @@ class _InsightsListItem extends StatelessWidget {
               )
             else ...[
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppColors.accent.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
@@ -238,9 +274,8 @@ class _RangeListItem extends StatelessWidget {
                   child: Text(
                     item.label,
                     style: AppTextStyles.bodyLarge.copyWith(
-                      color: locked
-                          ? AppColors.textMuted
-                          : AppColors.textPrimary,
+                      color:
+                          locked ? AppColors.textMuted : AppColors.textPrimary,
                     ),
                   ),
                 ),

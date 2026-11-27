@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon layer (Android 13+): same "M" shape; the system recolours it
+     to match the wallpaper, so the fill colour here is ignored. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M30,38.29 L53.14,58.2 L78,31.95 L78,76.11 L69.06,76.11 L69.06,54.34 L53.14,71.45 L38.96,56.71 L38.96,76.11 L30,76.11 Z"/>
+</vector>

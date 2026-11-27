@@ -190,8 +190,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/record/summary',
         parentNavigatorKey: _rootNavKey,
         builder: (_, state) {
-          final range = state.uri.queryParameters['range'] ?? 'this_week';
-          return PeriodSummaryScreen(range: range);
+          final q = state.uri.queryParameters;
+          return PeriodSummaryScreen(
+            range: q['range'] ?? 'this_week',
+            customStart: q['start'],
+            customEnd: q['end'],
+          );
         },
       ),
       GoRoute(
