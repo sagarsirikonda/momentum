@@ -58,73 +58,85 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
 
   Future<void> _checkReset() async {
     if (_resetChecked) return;
-    _resetChecked = true;
 
     final uid = ref.read(currentUserProvider).value?.uid
         ?? FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || uid.isEmpty) return;
 
-    PurchaseService.instance.init(uid);
-    await _ensureNotificationPermissions();
+    // Only mark as done once we have a valid uid, so a null-uid early return
+    // does not permanently block this from running in the same session.
+    _resetChecked = true;
 
-    // First open or reinstall: Hive is empty → pull everything from Firestore
-    if (HiveService.instance.isEmpty) {
-      await SyncService.instance.pull(uid);
-      ref.invalidate(tasksProvider);
-      ref.invalidate(routinesProvider);
-      ref.invalidate(streakProvider);
-      ref.invalidate(userSettingsProvider);
-      ref.invalidate(dailyLogsProvider);
-      ref.invalidate(recoveryTasksProvider);
-      ref.invalidate(repeatTemplatesProvider);
-    } else {
-      // Auto-sync: push to Firestore if more than 12 h since last sync
-      SyncService.instance.autoSyncIfNeeded(uid);
-    }
+    try {
+      PurchaseService.instance.init(uid);
+      await _ensureNotificationPermissions();
 
-    final prefs = ref.read(sharedPreferencesProvider);
-    final settings = ref.read(userSettingsProvider);
+      // First open or reinstall: Hive is empty → pull everything from Firestore
+      if (HiveService.instance.isEmpty) {
+        await SyncService.instance.pull(uid);
+        ref.invalidate(tasksProvider);
+        ref.invalidate(routinesProvider);
+        ref.invalidate(streakProvider);
+        ref.invalidate(userSettingsProvider);
+        ref.invalidate(dailyLogsProvider);
+        ref.invalidate(recoveryTasksProvider);
+        ref.invalidate(repeatTemplatesProvider);
+      } else {
+        // Auto-sync: push to Firestore if more than 12 h since last sync
+        SyncService.instance.autoSyncIfNeeded(uid);
+      }
 
-    final hadPending = await DailyResetService.instance.runIfNeeded(
-      prefs: prefs,
-      settings: settings,
-    );
+      final prefs = ref.read(sharedPreferencesProvider);
+      final settings = ref.read(userSettingsProvider);
 
-    if (hadPending) {
-      // Hive was modified by the reset — reload providers from updated data
-      ref.invalidate(tasksProvider);
-      ref.invalidate(routinesProvider);
-      ref.invalidate(dailyLogsProvider);
-      ref.invalidate(recoveryTasksProvider);
-    }
+      final hadPending = await DailyResetService.instance.runIfNeeded(
+        prefs: prefs,
+        settings: settings,
+      );
 
-    // Read providers after reset has finished so their state is up-to-date
-    final routines = ref.read(routinesProvider);
-    final carriedTasks = ref.read(carriedOverTasksProvider);
-    await NotificationService.instance.scheduleOnAppOpen(
-      settings: settings,
-      routines: routines,
-      carriedTasks: carriedTasks,
-    );
+      if (hadPending) {
+        // Hive was modified by the reset — reload providers from updated data
+        ref.invalidate(tasksProvider);
+        ref.invalidate(routinesProvider);
+        ref.invalidate(dailyLogsProvider);
+        ref.invalidate(recoveryTasksProvider);
+      }
 
-    if (hadPending && carriedTasks.isNotEmpty && mounted) {
-      context.push('/recovery');
-    }
+      // Read providers after reset has finished so their state is up-to-date
+      final routines = ref.read(routinesProvider);
+      final carriedTasks = ref.read(carriedOverTasksProvider);
+      final activeRecovery = ref.read(activeRecoveryTasksProvider);
+      await NotificationService.instance.scheduleOnAppOpen(
+        settings: settings,
+        routines: routines,
+        carriedTasks: carriedTasks,
+      );
 
-    // Handle "Open Task" tapped while app was killed (background isolate wrote
-    // the task ID to SharedPreferences; navigate now that the app is running).
-    final pendingTaskId = prefs.getString('pending_open_task');
-    if (pendingTaskId != null) {
-      await prefs.remove('pending_open_task');
-      if (mounted) context.push('/tasks/$pendingTaskId');
-    }
+      // Navigate to recovery screen if the reset just ran and there are items
+      // that need attention — either carried-over tasks or recovery tasks.
+      if (hadPending &&
+          (carriedTasks.isNotEmpty || activeRecovery.isNotEmpty) &&
+          mounted) {
+        context.push('/recovery');
+      }
 
-    // Show suggestion bottom sheet if there are pending suggestions for today
-    final suggestions = ref.read(pendingSuggestionsProvider);
-    if (suggestions.isNotEmpty && mounted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showSuggestionsSheet();
-      });
+      // Handle "Open Task" tapped while app was killed (background isolate wrote
+      // the task ID to SharedPreferences; navigate now that the app is running).
+      final pendingTaskId = prefs.getString('pending_open_task');
+      if (pendingTaskId != null) {
+        await prefs.remove('pending_open_task');
+        if (mounted) context.push('/tasks/$pendingTaskId');
+      }
+
+      // Show suggestion bottom sheet if there are pending suggestions for today
+      final suggestions = ref.read(pendingSuggestionsProvider);
+      if (suggestions.isNotEmpty && mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showSuggestionsSheet();
+        });
+      }
+    } catch (e, stack) {
+      debugPrint('_checkReset failed: $e\n$stack');
     }
   }
 

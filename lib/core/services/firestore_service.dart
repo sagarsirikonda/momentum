@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/daily_log_model.dart';
+import '../models/recovery_task_model.dart';
 import '../models/repeat_template_model.dart';
 import '../models/routine_model.dart';
 import '../models/streak_model.dart';
@@ -284,6 +285,7 @@ class FirestoreService {
       deleteAllRoutines(uid),
       deleteAllLogs(uid),
       deleteAllRepeatTemplates(uid),
+      deleteAllRecoveryTasks(uid),
       _settings(uid).delete(),
       _streak(uid).delete(),
     ]);
@@ -412,6 +414,38 @@ class FirestoreService {
       );
 
   // ── Repeat Templates ─────────────────────────────────────────────────────────
+
+  CollectionReference<Map<String, dynamic>> _recoveryTasks(String uid) =>
+      _db.collection('users').doc(uid).collection('recovery_tasks');
+
+  Future<List<RecoveryTask>> allRecoveryTasks(String uid) async {
+    final snap = await _recoveryTasks(uid).get();
+    return snap.docs
+        .map((d) => RecoveryTask.fromJson({...d.data(), 'id': d.id}))
+        .toList();
+  }
+
+  Future<void> batchSaveRecoveryTasks(
+      String uid, List<RecoveryTask> tasks) async {
+    final col = _recoveryTasks(uid);
+    for (var i = 0; i < tasks.length; i += 400) {
+      final chunk = tasks.sublist(i, (i + 400).clamp(0, tasks.length));
+      final batch = _db.batch();
+      for (final t in chunk) {
+        batch.set(col.doc(t.id), t.toJson());
+      }
+      await batch.commit();
+    }
+  }
+
+  Future<void> deleteAllRecoveryTasks(String uid) async {
+    final batch = _db.batch();
+    final docs = await _recoveryTasks(uid).get();
+    for (final doc in docs.docs) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
+  }
 
   CollectionReference<Map<String, dynamic>> _repeatTemplates(String uid) =>
       _db.collection('users').doc(uid).collection('repeat_templates');

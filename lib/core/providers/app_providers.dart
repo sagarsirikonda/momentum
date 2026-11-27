@@ -501,8 +501,13 @@ final scoreProvider = Provider<ScoreState>((ref) {
     routinesPoints = ((totalScore / routines.length) * 40).round();
   }
 
-  // Consistency: 10 pts max, caps at 7-day streak
-  final consistencyPoints = (streak.current.clamp(0, 7) / 7.0 * 10).round();
+  // Consistency: 10 pts max, caps at 7-day streak.
+  // Only awarded when there is actual activity today (tasks or routines scored),
+  // so that just having a streak doesn't inflate a day with zero work.
+  final activityPoints = tasksPoints + routinesPoints;
+  final consistencyPoints = activityPoints > 0
+      ? (streak.current.clamp(0, 7) / 7.0 * 10).round()
+      : 0;
 
   // Recovery bonus: points per completed task today, capped at 5
   final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
@@ -515,7 +520,7 @@ final scoreProvider = Provider<ScoreState>((ref) {
   final recoveryPoints = rawRecovery.clamp(0, 5);
 
   return ScoreState(
-    today: tasksPoints + routinesPoints + consistencyPoints + recoveryPoints,
+    today: activityPoints + consistencyPoints + recoveryPoints,
     total: 100,
     tasksPoints: tasksPoints,
     routinesPoints: routinesPoints,
