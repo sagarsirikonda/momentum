@@ -146,6 +146,25 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     final now = DateTime.now();
 
+    // Same name already on today's list → don't add a second copy. Record the
+    // suggestion as accepted so it stops being offered today.
+    if (hasDuplicateTodayTask(ref.read(todayTasksProvider), template.title)) {
+      await HiveService.instance
+          .saveSuggestionDecision(today, template.id, 'accepted');
+      ref.read(todaySuggestionStateProvider.notifier).update(
+          (s) => {...s, template.id: 'accepted'});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.surface,
+            content: Text('"${template.title}" already exists for today',
+                style: AppTextStyles.bodyMedium),
+          ),
+        );
+      }
+      return;
+    }
+
     DateTime? reminderAt;
     if (template.reminderHour != null) {
       final candidate = DateTime(now.year, now.month, now.day,
@@ -422,8 +441,11 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
                                           ),
                                         ),
                                         child: Text('Add',
-                                            style:
-                                                AppTextStyles.labelSmall),
+                                            style: AppTextStyles.labelSmall
+                                                .copyWith(
+                                                    color: Colors.white,
+                                                    fontWeight:
+                                                        FontWeight.w600)),
                                       ),
                                     ],
                                   ),
@@ -1052,11 +1074,12 @@ class _RecoveryTaskRow extends ConsumerWidget {
       child: Row(
         children: [
           GestureDetector(
-            onTap: done
-                ? null
-                : () => ref
-                    .read(recoveryTasksProvider.notifier)
-                    .completeTask(task.id),
+            onTap: () {
+              final notifier = ref.read(recoveryTasksProvider.notifier);
+              done
+                  ? notifier.uncompleteTask(task.id)
+                  : notifier.completeTask(task.id);
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: 20,
@@ -1251,6 +1274,14 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
     });
   }
 
+  /// Expands/collapses this routine's logging area. Not logged yet → opens
+  /// the log form; already logged → shows today's log history.
+  void _toggleLog({required bool isExpanded, required bool isLoggedToday}) {
+    ref.read(expandedRoutineIdProvider.notifier).state =
+        isExpanded ? null : widget.routine.id;
+    setState(() => _showLogForm = !isLoggedToday);
+  }
+
   @override
   Widget build(BuildContext context) {
     final expandedId = ref.watch(expandedRoutineIdProvider);
@@ -1273,11 +1304,14 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Card header — full area tappable to open routine detail
+          // Card header — left half opens routine detail, right half
+          // expands/collapses logging (same as the Log button).
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => context.push('/routines/${widget.routine.id}'),
-            child: Padding(
+            child: Stack(
+            children: [
+            Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1310,19 +1344,9 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                     const SizedBox(width: 10),
                     // "Log" / "Logged" button
                     GestureDetector(
-                      onTap: () {
-                        if (!isLoggedToday) {
-                          ref
-                              .read(expandedRoutineIdProvider.notifier)
-                              .state = isExpanded ? null : widget.routine.id;
-                          setState(() => _showLogForm = true);
-                        } else {
-                          ref
-                              .read(expandedRoutineIdProvider.notifier)
-                              .state = isExpanded ? null : widget.routine.id;
-                          setState(() => _showLogForm = false);
-                        }
-                      },
+                      onTap: () => _toggleLog(
+                          isExpanded: isExpanded,
+                          isLoggedToday: isLoggedToday),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 7),
@@ -1357,6 +1381,23 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                 ),
               ],
             ),
+          ),
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FractionallySizedBox(
+                  widthFactor: 0.5,
+                  heightFactor: 1,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _toggleLog(
+                        isExpanded: isExpanded,
+                        isLoggedToday: isLoggedToday),
+                  ),
+                ),
+              ),
+            ),
+            ],
           ),
           ),
 
@@ -1977,7 +2018,9 @@ class _SuggestionsSheet extends ConsumerWidget {
                                 ),
                               ),
                               child: Text('Add',
-                                  style: AppTextStyles.labelMedium),
+                                  style: AppTextStyles.labelMedium.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600)),
                             ),
                           ],
                         ),

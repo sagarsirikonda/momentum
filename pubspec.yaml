@@ -1,7 +1,7 @@
 name: momentum
 description: A production-ready habit and routine tracker.
 publish_to: 'none'
-version: 2.2.1+2
+version: 2.2.2+3
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

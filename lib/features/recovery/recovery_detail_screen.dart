@@ -135,6 +135,18 @@ class _DetailBody extends ConsumerWidget {
               label: 'Add to today',
               fullWidth: true,
               onPressed: () async {
+                if (hasDuplicateTodayTask(
+                    ref.read(todayTasksProvider), task.title,
+                    excludeId: task.id)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: AppColors.surface,
+                      content: Text('"${task.title}" already exists for today',
+                          style: AppTextStyles.bodyMedium),
+                    ),
+                  );
+                  return;
+                }
                 await ref
                     .read(tasksProvider.notifier)
                     .bringToToday(task.id);
