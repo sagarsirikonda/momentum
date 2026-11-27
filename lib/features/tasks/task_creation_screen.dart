@@ -51,15 +51,30 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
 
   Future<void> _pickScheduledDate() async {
     final now = DateTime.now();
-    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+    // Today is selectable so an accidental "Add to today" untick can be undone.
+    // initialDate must not be before firstDate, so clamp older dates.
+    final current = _scheduledDate;
+    final initial =
+        current != null && !current.isBefore(today) ? current : tomorrow;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _scheduledDate ?? tomorrow,
-      firstDate: tomorrow,
+      initialDate: initial,
+      firstDate: today,
       lastDate: DateTime(now.year + 2),
       builder: (context, child) => _datePickerTheme(context, child),
     );
-    if (picked != null) setState(() => _scheduledDate = picked);
+    if (picked == null) return;
+    setState(() {
+      if (DateUtils.isSameDay(picked, today)) {
+        // Picking today is the same as "Add to today".
+        _addToday = true;
+        _scheduledDate = null;
+      } else {
+        _scheduledDate = picked;
+      }
+    });
   }
 
   Future<void> _pickReminderTime() async {
@@ -86,9 +101,29 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
     }
   }
 
+  void _showDuplicateMessage(String title) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.surface,
+        content: Text('"$title" already exists for today',
+            style: AppTextStyles.bodyMedium),
+      ),
+    );
+  }
+
   Future<void> _save() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
+
+    final now = DateTime.now();
+    final isForToday = _addToday ||
+        (_scheduledDate != null && DateUtils.isSameDay(_scheduledDate, now));
+    if (isForToday &&
+        hasDuplicateTodayTask(ref.read(todayTasksProvider), title)) {
+      _showDuplicateMessage(title);
+      return;
+    }
+
     setState(() => _isSaving = true);
 
     try {

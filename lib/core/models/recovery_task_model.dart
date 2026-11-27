@@ -55,6 +55,7 @@ class RecoveryTask {
   RecoveryTask copyWith({
     RecoveryStatus? status,
     DateTime? completedAt,
+    bool clearCompletedAt = false,
   }) =>
       RecoveryTask(
         id: id,
@@ -65,7 +66,8 @@ class RecoveryTask {
         status: status ?? this.status,
         assignedDate: assignedDate,
         dueDate: dueDate,
-        completedAt: completedAt ?? this.completedAt,
+        completedAt:
+            clearCompletedAt ? null : (completedAt ?? this.completedAt),
         sourceTaskId: sourceTaskId,
       );
 

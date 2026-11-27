@@ -277,6 +277,23 @@ final todayTasksProvider = Provider<List<TaskModel>>((ref) {
   }).toList();
 });
 
+/// Normalises a task title for duplicate checks: trimmed, inner whitespace
+/// collapsed, lower-cased. "  Calling  Mom " == "calling mom".
+String normalizeTaskTitle(String title) =>
+    title.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+
+/// True when [todayTasks] already contains a task whose title matches [title]
+/// (see [normalizeTaskTitle]). [excludeId] skips the task being edited.
+bool hasDuplicateTodayTask(
+  List<TaskModel> todayTasks,
+  String title, {
+  String? excludeId,
+}) {
+  final key = normalizeTaskTitle(title);
+  return todayTasks.any(
+      (t) => t.id != excludeId && normalizeTaskTitle(t.title) == key);
+}
+
 final upcomingTasksProvider = Provider<List<TaskModel>>((ref) {
   final tasks = ref.watch(tasksProvider);
   final today = DateTime.now();
@@ -388,9 +405,29 @@ class StreakNotifier extends StateNotifier<StreakData> {
     await HiveService.instance.saveStreak(newState);
   }
 
+  /// Streak as it was right before the last [unpause], so an undo can restore
+  /// the pause (reason + remaining days). In-memory only.
+  StreakData? _beforeUnpause;
+
   Future<void> unpause() async {
     if (!state.isPaused) return;
+    _beforeUnpause = state;
     final newState = state.copyWith(isPaused: false, clearPauseReason: true, clearDaysRemaining: true);
+    state = newState;
+    await HiveService.instance.saveStreak(newState);
+  }
+
+  /// Restores the pause removed by the last [unpause] — used when a recovery
+  /// task is unchecked after all of them had been completed.
+  Future<void> restorePause() async {
+    final before = _beforeUnpause;
+    _beforeUnpause = null;
+    if (before == null || state.isPaused) return;
+    final newState = state.copyWith(
+      isPaused: true,
+      pauseReason: before.pauseReason,
+      daysRemaining: before.daysRemaining,
+    );
     state = newState;
     await HiveService.instance.saveStreak(newState);
   }
@@ -532,15 +569,20 @@ final scoreProvider = Provider<ScoreState>((ref) {
 // ── Recovery Tasks ────────────────────────────────────────────────────────────
 
 class RecoveryTasksNotifier extends StateNotifier<List<RecoveryTask>> {
-  RecoveryTasksNotifier({required void Function() onAllCompleted})
-      : _onAllCompleted = onAllCompleted,
+  RecoveryTasksNotifier({
+    required void Function() onAllCompleted,
+    required void Function() onReopened,
+  })  : _onAllCompleted = onAllCompleted,
+        _onReopened = onReopened,
         super(HiveService.instance.getRecoveryTasks());
 
   RecoveryTasksNotifier.empty()
       : _onAllCompleted = _noop,
+        _onReopened = _noop,
         super([]);
 
   final void Function() _onAllCompleted;
+  final void Function() _onReopened;
 
   Future<void> reload() async {
     state = HiveService.instance.getRecoveryTasks();
@@ -561,6 +603,22 @@ class RecoveryTasksNotifier extends StateNotifier<List<RecoveryTask>> {
     if (!stillPending) _onAllCompleted();
   }
 
+  /// Undo a completion: back to pending, completion time cleared (which also
+  /// removes its points from today's score).
+  Future<void> uncompleteTask(String id) async {
+    final task = state.where((t) => t.id == id).firstOrNull;
+    if (task == null || task.status != RecoveryStatus.completed) return;
+    final wasAllDone = !state.any((t) => t.status == RecoveryStatus.pending);
+    final updated = task.copyWith(
+      status: RecoveryStatus.pending,
+      clearCompletedAt: true,
+    );
+    state = state.map((t) => t.id == id ? updated : t).toList();
+    await HiveService.instance.saveRecoveryTask(updated);
+
+    if (wasAllDone) _onReopened();
+  }
+
   Future<void> clearAll() async {
     state = [];
     await HiveService.instance.clearRecoveryTasks();
@@ -574,6 +632,7 @@ final recoveryTasksProvider =
   if (uid == null || uid.isEmpty) return RecoveryTasksNotifier.empty();
   return RecoveryTasksNotifier(
     onAllCompleted: () => ref.read(streakProvider.notifier).unpause(),
+    onReopened: () => ref.read(streakProvider.notifier).restorePause(),
   );
 });
 

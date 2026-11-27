@@ -74,15 +74,30 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
 
   Future<void> _pickScheduledDate() async {
     final now = DateTime.now();
-    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+    // Today is selectable so an accidental "Add to today" untick can be undone.
+    // initialDate must not be before firstDate, so clamp older dates.
+    final current = _scheduledDate;
+    final initial =
+        current != null && !current.isBefore(today) ? current : tomorrow;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _scheduledDate ?? tomorrow,
-      firstDate: tomorrow,
+      initialDate: initial,
+      firstDate: today,
       lastDate: DateTime(now.year + 2),
       builder: (context, child) => _datePickerTheme(context, child),
     );
-    if (picked != null) setState(() => _scheduledDate = picked);
+    if (picked == null) return;
+    setState(() {
+      if (DateUtils.isSameDay(picked, today)) {
+        // Picking today is the same as "Add to today".
+        _addToday = true;
+        _scheduledDate = null;
+      } else {
+        _scheduledDate = picked;
+      }
+    });
   }
 
   Future<void> _pickReminderTime() async {
@@ -110,6 +125,29 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
   Future<void> _save(TaskModel original) async {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
+
+    // Block only edits that would create a new duplicate on today's list:
+    // renaming a today task, or moving a task onto today. Saving an already
+    // existing (older) duplicate unchanged stays allowed.
+    final todayTasks = ref.read(todayTasksProvider);
+    final now = DateTime.now();
+    final willBeToday = _addToday ||
+        (_scheduledDate != null && DateUtils.isSameDay(_scheduledDate, now));
+    final wasTodaySameName = todayTasks.any((t) => t.id == original.id) &&
+        normalizeTaskTitle(original.title) == normalizeTaskTitle(title);
+    if (willBeToday &&
+        !wasTodaySameName &&
+        hasDuplicateTodayTask(todayTasks, title, excludeId: original.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.surface,
+          content: Text('"$title" already exists for today',
+              style: AppTextStyles.bodyMedium),
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
 
     try {
