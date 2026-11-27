@@ -21,37 +21,57 @@ class DailyResetService {
   // ── Public entry point ────────────────────────────────────────────────────
 
   /// Call once on app ready (after auth confirmed).
-  /// Returns true if a reset actually ran (caller should navigate to Recovery
+  /// Returns true if at least one reset ran (caller should navigate to Recovery
   /// and invalidate providers to reload from updated Hive data).
+  /// Replays ALL missed daily resets in chronological order so that tasks
+  /// escalate correctly even when the app was closed for multiple days.
   Future<bool> runIfNeeded({
     required SharedPreferences prefs,
     required UserSettings settings,
   }) async {
-    final now = DateTime.now();
-    final resetDateTime = _lastResetTime(now, settings);
+    final missed = _missedResetTimes(prefs, DateTime.now(), settings);
+    if (missed.isEmpty) return false;
 
-    final lastResetMs = prefs.getInt(_prefKey);
-    final lastReset = lastResetMs != null
-        ? DateTime.fromMillisecondsSinceEpoch(lastResetMs)
-        : null;
-
-    if (lastReset != null && !lastReset.isBefore(resetDateTime)) return false;
-
-    final tasks = HiveService.instance.getTasks();
-    final routines = HiveService.instance.getRoutines();
-    final streak =
-        HiveService.instance.getStreak() ?? const StreakData();
-
-    await _runReset(
-      prefs: prefs,
-      settings: settings,
-      tasks: tasks,
-      routines: routines,
-      streak: streak,
-      resetDateTime: resetDateTime,
-    );
+    for (final resetDateTime in missed) {
+      await _runReset(
+        prefs: prefs,
+        settings: settings,
+        tasks: HiveService.instance.getTasks(),
+        routines: HiveService.instance.getRoutines(),
+        streak: HiveService.instance.getStreak() ?? const StreakData(),
+        resetDateTime: resetDateTime,
+      );
+    }
 
     return true;
+  }
+
+  /// Returns every daily reset time that has passed but not yet been processed,
+  /// in chronological order. Capped at 30 to avoid runaway catch-up on first
+  /// install or very long absences.
+  List<DateTime> _missedResetTimes(
+    SharedPreferences prefs,
+    DateTime now,
+    UserSettings settings,
+  ) {
+    final lastResetMs = prefs.getInt(_prefKey);
+
+    if (lastResetMs == null) {
+      // First ever run — process only the most recent past reset.
+      final first = _lastResetTime(now, settings);
+      return first.isBefore(now) ? [first] : [];
+    }
+
+    final lastReset = DateTime.fromMillisecondsSinceEpoch(lastResetMs);
+    final result = <DateTime>[];
+    var next = lastReset.add(const Duration(days: 1));
+
+    while (next.isBefore(now) && result.length < 30) {
+      result.add(next);
+      next = next.add(const Duration(days: 1));
+    }
+
+    return result;
   }
 
   // ── Reset logic ───────────────────────────────────────────────────────────
@@ -67,8 +87,14 @@ class DailyResetService {
     final closingDate = resetDateTime.subtract(const Duration(days: 1));
     final closingDateStr = DateFormat('yyyy-MM-dd').format(closingDate);
 
+    // Tasks created after midnight of the reset calendar day are deferred to
+    // the next reset — prevents tasks added late at night (e.g. 1 AM before a
+    // 2:30 AM reset) from being immediately carried over before the user wakes up.
+    final resetMidnight = DateTime(
+        resetDateTime.year, resetDateTime.month, resetDateTime.day);
+
     final closingDayTasks = tasks.where((t) {
-      if (t.addedToday) return t.createdAt.isBefore(resetDateTime);
+      if (t.addedToday) return t.createdAt.isBefore(resetMidnight);
       if (t.scheduledDate != null) {
         final s = t.scheduledDate!;
         return s.year == closingDate.year &&
@@ -129,11 +155,18 @@ class DailyResetService {
     final routinesPoints = logRoutines.isNotEmpty
         ? ((routineTotalScore / logRoutines.length) * 40).round()
         : 0;
-    final consistencyPoints =
-        (streak.current.clamp(0, 7) / 7.0 * 10).round();
-    final closingScore = tasksPoints + routinesPoints + consistencyPoints;
+    final activityPoints = tasksPoints + routinesPoints;
+    final consistencyPoints = activityPoints > 0
+        ? (streak.current.clamp(0, 7) / 7.0 * 10).round()
+        : 0;
+    final closingScore = activityPoints + consistencyPoints;
 
-    if (logTasks.isNotEmpty || logRoutines.isNotEmpty) {
+    // Only save a log when something was actually done that day.
+    // Saving a log with all "Not completed" / "Not logged" entries would create
+    // false calendar dots and misleading history entries.
+    final anyTaskCompleted = logTasks.any((t) => t.completed);
+    final anyRoutineLogged = logRoutines.any((r) => r.totalLoggedMinutes > 0);
+    if (anyTaskCompleted || anyRoutineLogged) {
       final log = DailyLog(
         date: closingDateStr,
         tasks: logTasks,
@@ -145,22 +178,48 @@ class DailyResetService {
       await HiveService.instance.saveLog(log);
     }
 
-    // Process carried-over tasks: advance counter or delete at day 3
+    // Process carried-over tasks: advance counter, manage per-task recovery, delete at day 3
+    final allRecovery = HiveService.instance.getRecoveryTasks();
+    final todayStr = DateFormat('yyyy-MM-dd').format(resetDateTime);
+    // Shared across every task in this reset (and updated as templates are
+    // assigned) so two carried-over tasks never receive the same template.
+    final usedTemplateIds = allRecovery.map((t) => t.templateId).toSet();
+
     for (final task in tasks) {
-      if (task.status == TaskStatus.carriedOver) {
-        final days = task.carriedDays ?? 1;
-        if (days >= 3) {
-          await HiveService.instance.deleteTask(task.id);
-        } else {
-          final updated = task.copyWith(
-            carriedDays: days + 1,
-            reminderAt: task.reminderAt?.add(const Duration(days: 1)),
-          );
-          await HiveService.instance.saveTask(updated);
-          if (updated.reminderAt != null) {
-            await NotificationService.instance
-                .scheduleTaskReminder(updated, settings);
-          }
+      if (task.status != TaskStatus.carriedOver) continue;
+      final days = task.carriedDays ?? 1;
+
+      // Any existing pending recovery task linked to this source task
+      final existingRecovery = allRecovery
+          .where((r) =>
+              r.sourceTaskId == task.id && r.status == RecoveryStatus.pending)
+          .firstOrNull;
+
+      // days == 1 → Level 1, days == 2 → Level 2, days >= 3 → Level 3
+      final targetLevel = days >= 3 ? 3 : days;
+      if (existingRecovery == null || existingRecovery.level < targetLevel) {
+        if (existingRecovery != null) {
+          await HiveService.instance.deleteRecoveryTask(existingRecovery.id);
+        }
+        await _assignRecoveryTask(
+          level: targetLevel,
+          sourceTaskId: task.id,
+          dateStr: todayStr,
+          usedTemplateIds: usedTemplateIds,
+        );
+      }
+
+      if (days >= 3) {
+        // Task dies after 3 carried days — its Level 3 recovery task remains
+        await HiveService.instance.deleteTask(task.id);
+      } else {
+        final updated = task.copyWith(
+          carriedDays: days + 1,
+          reminderAt: task.reminderAt?.add(const Duration(days: 1)),
+        );
+        await HiveService.instance.saveTask(updated);
+        if (updated.reminderAt != null) {
+          await NotificationService.instance.scheduleTaskReminder(updated, settings);
         }
       }
     }
@@ -182,20 +241,15 @@ class DailyResetService {
 
     await prefs.setInt(_prefKey, resetDateTime.millisecondsSinceEpoch);
 
-    // ── Recovery engine ───────────────────────────────────────────────────────
+    // ── Streak pause / break (refresh recovery data after per-task processing) ─
 
-    final allRecovery = HiveService.instance.getRecoveryTasks();
-    final todayStr = DateFormat('yyyy-MM-dd').format(resetDateTime);
-    final pendingRecovery = allRecovery
+    final pendingRecovery = HiveService.instance
+        .getRecoveryTasks()
         .where((t) => t.status == RecoveryStatus.pending)
         .toList();
 
-    // 1. Pause streak while recovery tasks are pending.
-    //    Countdown each day they remain incomplete → break after 3 paused days.
     final currentStreak =
         HiveService.instance.getStreak() ?? const StreakData();
-    // Only pause/break if there's an active streak worth protecting.
-    // A 0-day streak has nothing to protect — skip the mechanism entirely.
     if (pendingRecovery.isNotEmpty && currentStreak.current > 0) {
       if (!currentStreak.isPaused) {
         await HiveService.instance.saveStreak(
@@ -209,10 +263,7 @@ class DailyResetService {
         final remaining = (currentStreak.daysRemaining ?? 1) - 1;
         if (remaining <= 0) {
           await HiveService.instance.saveStreak(
-            StreakData(
-              current: 0,
-              longest: currentStreak.longest,
-            ),
+            StreakData(current: 0, longest: currentStreak.longest),
           );
         } else {
           await HiveService.instance.saveStreak(
@@ -221,69 +272,33 @@ class DailyResetService {
         }
       }
     }
-
-    // 2. Evaluate whether to inject new recovery tasks or upgrade existing ones.
-    final allLogs = HiveService.instance.getAllLogs()
-      ..sort((a, b) => a.date.compareTo(b.date));
-    const engine = RecoveryEngine.instance;
-    final severity = engine.calculateSeverity(
-      sortedLogs: allLogs,
-      tasks: tasks,
-      existingRecovery: allRecovery,
-    );
-    final newLevel = engine.levelForSeverity(severity);
-
-    if (pendingRecovery.isEmpty) {
-      // No pending tasks — inject if engine says so
-      if (engine.shouldTrigger(
-        sortedLogs: allLogs,
-        existingRecovery: allRecovery,
-      )) {
-        await _assignRecoveryTasks(
-          level: newLevel,
-          allRecovery: allRecovery,
-          todayStr: todayStr,
-        );
-      }
-    } else {
-      // Pending tasks exist — upgrade to harder level if warranted
-      final currentLevel =
-          pendingRecovery.map((t) => t.level).reduce((a, b) => a > b ? a : b);
-      if (newLevel > currentLevel) {
-        for (final t in pendingRecovery) {
-          await HiveService.instance.deleteRecoveryTask(t.id);
-        }
-        await _assignRecoveryTasks(
-          level: newLevel,
-          allRecovery: allRecovery,
-          todayStr: todayStr,
-        );
-      }
-    }
   }
 
-  Future<void> _assignRecoveryTasks({
+  /// Assigns one recovery task of [level] linked to [sourceTaskId].
+  /// Adds the chosen template to [usedTemplateIds] so later assignments in the
+  /// same reset don't pick it again.
+  Future<void> _assignRecoveryTask({
     required int level,
-    required List<RecoveryTask> allRecovery,
-    required String todayStr,
+    required String sourceTaskId,
+    required String dateStr,
+    required Set<String> usedTemplateIds,
   }) async {
-    const engine = RecoveryEngine.instance;
-    final usedIds = allRecovery.map((t) => t.templateId).toSet();
-    final templates = engine.selectTemplates(
+    final templates = RecoveryEngine.instance.selectTemplates(
       level: level,
-      excludeTemplateIds: usedIds,
+      excludeTemplateIds: usedTemplateIds,
     );
-    const uuid = Uuid();
-    for (final template in templates) {
+    for (final tmpl in templates) {
+      usedTemplateIds.add(tmpl.id);
       await HiveService.instance.saveRecoveryTask(RecoveryTask(
-        id: uuid.v4(),
-        templateId: template.id,
-        title: template.title,
-        level: template.level,
-        category: template.category,
+        id: const Uuid().v4(),
+        templateId: tmpl.id,
+        title: tmpl.title,
+        level: tmpl.level,
+        category: tmpl.category,
         status: RecoveryStatus.pending,
-        assignedDate: todayStr,
-        dueDate: todayStr,
+        assignedDate: dateStr,
+        dueDate: dateStr,
+        sourceTaskId: sourceTaskId,
       ));
     }
   }

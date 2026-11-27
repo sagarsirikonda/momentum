@@ -24,6 +24,7 @@ class SyncService {
       fs.batchSaveRoutines(uid, hive.getRoutines()),
       fs.batchSaveLogs(uid, hive.getAllLogs()),
       fs.batchSaveRepeatTemplates(uid, hive.getRepeatTemplates()),
+      fs.batchSaveRecoveryTasks(uid, hive.getRecoveryTasks()),
     ]);
 
     final settings = hive.getSettings();
@@ -55,6 +56,7 @@ class SyncService {
     final streak = results[3] as StreakData;
     final cloudSettings = results[4] as UserSettings;
     final templates = await fs.allRepeatTemplates(uid);
+    final recoveryTasks = await fs.allRecoveryTasks(uid);
 
     // Preserve local settings if they exist — the user may have just configured
     // them during onboarding. clearAll() would wipe them otherwise.
@@ -67,6 +69,7 @@ class SyncService {
       ...routines.map(hive.saveRoutine),
       ...logs.map(hive.saveLog),
       ...templates.map(hive.saveRepeatTemplate),
+      ...recoveryTasks.map(hive.saveRecoveryTask),
     ]);
     await hive.saveStreak(streak);
     await hive.saveSettings(localSettings ?? cloudSettings);

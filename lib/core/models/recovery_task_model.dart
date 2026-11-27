@@ -30,6 +30,7 @@ class RecoveryTask {
   final String assignedDate; // 'yyyy-MM-dd'
   final String dueDate;      // 'yyyy-MM-dd'
   final DateTime? completedAt;
+  final String? sourceTaskId; // id of the TaskModel that triggered this recovery task
 
   const RecoveryTask({
     required this.id,
@@ -41,6 +42,7 @@ class RecoveryTask {
     required this.assignedDate,
     required this.dueDate,
     this.completedAt,
+    this.sourceTaskId,
   });
 
   // L1 = 2 pts, L2 = 3 pts, L3/L4 = 5 pts
@@ -64,6 +66,7 @@ class RecoveryTask {
         assignedDate: assignedDate,
         dueDate: dueDate,
         completedAt: completedAt ?? this.completedAt,
+        sourceTaskId: sourceTaskId,
       );
 
   Map<String, dynamic> toJson() => {
@@ -76,6 +79,7 @@ class RecoveryTask {
         'assignedDate': assignedDate,
         'dueDate': dueDate,
         'completedAt': completedAt?.toIso8601String(),
+        'sourceTaskId': sourceTaskId,
       };
 
   factory RecoveryTask.fromJson(Map<String, dynamic> json) => RecoveryTask(
@@ -90,5 +94,6 @@ class RecoveryTask {
         completedAt: json['completedAt'] != null
             ? DateTime.parse(json['completedAt'] as String)
             : null,
+        sourceTaskId: json['sourceTaskId'] as String?,
       );
 }
