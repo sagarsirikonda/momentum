@@ -12,6 +12,7 @@ import '../models/streak_model.dart';
 import '../models/task_model.dart';
 import '../models/user_settings_model.dart';
 import '../services/hive_service.dart';
+import '../services/home_widget_service.dart';
 import '../services/notification_service.dart';
 
 // ── SharedPreferences (injected from main) ───────────────────────────────────
@@ -766,4 +767,22 @@ final pendingSuggestionsProvider = Provider<List<RepeatTemplate>>((ref) {
     if (state.containsKey(t.id)) return false;
     return true;
   }).toList();
+});
+
+// ── Home screen widgets ───────────────────────────────────────────────────────
+
+/// Keeps the Android home screen widgets in sync. Watched once by MomentumApp;
+/// any change to today's tasks, routines, upcoming / carried-over tasks or
+/// settings re-writes the widget snapshot (see HomeWidgetService).
+final homeWidgetSyncProvider = Provider<void>((ref) {
+  final user = ref.watch(currentUserProvider).value ??
+      FirebaseAuth.instance.currentUser;
+  HomeWidgetService.instance.schedule(WidgetSnapshotInput(
+    signedIn: user != null,
+    todayTasks: ref.watch(todayTasksProvider),
+    todayRoutines: ref.watch(todayRoutinesProvider),
+    upcomingTasks: ref.watch(upcomingTasksProvider),
+    carriedTasks: ref.watch(carriedOverTasksProvider),
+    settings: ref.watch(userSettingsProvider),
+  ));
 });
