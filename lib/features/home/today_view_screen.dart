@@ -12,6 +12,7 @@ import '../../core/models/task_model.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/daily_reset_service.dart';
 import '../../core/services/hive_service.dart';
+import '../../core/services/home_widget_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/purchase_service.dart';
 import '../../core/services/sync_service.dart';
@@ -44,7 +45,32 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   @override
   void dispose() {
     NotificationService.onOpenTask = null;
+    HomeWidgetLinks.detach(_openFromWidget);
     super.dispose();
+  }
+
+  /// Opens the screen a home screen widget tap points at (momentum://…).
+  void _openFromWidget(Uri uri) {
+    if (!mounted) return;
+    final id = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+    switch (uri.host) {
+      case 'add':
+        context.push('/tasks/create');
+      case 'task':
+        if (id != null) context.push('/tasks/$id');
+      case 'routine':
+        // Expanding the card opens its log form when not yet logged today.
+        context.go('/home');
+        if (id != null) {
+          ref.read(expandedRoutineIdProvider.notifier).state = id;
+        }
+      case 'carried':
+        context.push(id != null ? '/recovery/$id' : '/recovery');
+      case 'recovery':
+        context.push('/recovery');
+      default:
+        context.go('/home');
+    }
   }
 
   // Silently request POST_NOTIFICATIONS on Android 13+. This is a runtime
@@ -138,6 +164,10 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
     } catch (e, stack) {
       debugPrint('_checkReset failed: $e\n$stack');
     }
+
+    // Startup is done — act on a pending home screen widget tap (and any
+    // later ones while the app is open).
+    if (mounted) HomeWidgetLinks.attach(_openFromWidget);
   }
 
   // ── Suggestion helpers ────────────────────────────────────────────────────
@@ -1408,7 +1438,9 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                 ? CrossFadeState.showSecond
                 : CrossFadeState.showFirst,
             firstChild: const SizedBox.shrink(),
-            secondChild: _showLogForm
+            // Not logged yet today → the form (also when expanded from a
+            // home screen widget); logged → history, unless "log again".
+            secondChild: (_showLogForm || !isLoggedToday)
                 ? _RoutineLogPanel(
                     startTime: _startTime,
                     endTime: _endTime,
