@@ -7,6 +7,7 @@ import '../../core/models/daily_log_model.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import 'score_colors.dart';
 
 /// GitHub-style grid of one calendar year: one column per week (Mon–Sun),
 /// each day shaded by that day's score. Tap a past day to open its log.
@@ -80,12 +81,7 @@ class _YearHeatmapState extends ConsumerState<YearHeatmap> {
 
   Color _colorFor(DailyLog? log, {required bool future}) {
     if (future) return AppColors.borderSubtle.withValues(alpha: 0.5);
-    if (log == null) return AppColors.surfaceElevated;
-    final s = log.score;
-    if (s >= 75) return AppColors.accent;
-    if (s >= 50) return AppColors.accent.withValues(alpha: 0.7);
-    if (s >= 25) return AppColors.accent.withValues(alpha: 0.45);
-    return AppColors.accent.withValues(alpha: 0.25);
+    return scoreHeatColor(log?.score);
   }
 
   @override
@@ -256,26 +252,9 @@ class _YearHeatmapState extends ConsumerState<YearHeatmap> {
                     AppTextStyles.caption.copyWith(color: AppColors.textMuted),
               ),
             ),
-            Text('Less ',
-                style:
-                    AppTextStyles.caption.copyWith(color: AppColors.textMuted)),
-            for (final c in [
-              AppColors.surfaceElevated,
-              AppColors.accent.withValues(alpha: 0.25),
-              AppColors.accent.withValues(alpha: 0.45),
-              AppColors.accent.withValues(alpha: 0.7),
-              AppColors.accent,
-            ])
-              Container(
-                width: 9,
-                height: 9,
-                margin: const EdgeInsets.only(right: 2),
-                decoration: BoxDecoration(
-                    color: c, borderRadius: BorderRadius.circular(2)),
-              ),
-            Text(' More',
-                style:
-                    AppTextStyles.caption.copyWith(color: AppColors.textMuted)),
+            ScoreHeatLegend(
+              style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
+            ),
           ],
         ),
       ],

@@ -13,6 +13,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/services/daily_reset_service.dart';
 import '../../core/services/hive_service.dart';
 import '../../core/services/home_widget_service.dart';
+import '../../core/services/last_visit_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/purchase_service.dart';
 import '../../core/services/sync_service.dart';
@@ -114,6 +115,8 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
 
       final prefs = ref.read(sharedPreferencesProvider);
       final settings = ref.read(userSettingsProvider);
+      // Previous visit day, for "N days since your last visit" on the check-in.
+      final lastVisit = await LastVisitService.recordVisit(prefs);
 
       final hadPending = await DailyResetService.instance.runIfNeeded(
         prefs: prefs,
@@ -126,6 +129,8 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
         ref.invalidate(routinesProvider);
         ref.invalidate(dailyLogsProvider);
         ref.invalidate(recoveryTasksProvider);
+        // The reset can pause or break the streak too.
+        ref.invalidate(streakProvider);
       }
 
       // Read providers after reset has finished so their state is up-to-date
@@ -138,12 +143,18 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
         carriedTasks: carriedTasks,
       );
 
-      // Navigate to recovery screen if the reset just ran and there are items
-      // that need attention — either carried-over tasks or recovery tasks.
+      // First open of a new day: show the morning check-in (yesterday or the
+      // time away, carried-over tasks, recovery). Skipped for a brand-new
+      // user with nothing to look back on.
+      final hasHistory = ref.read(dailyLogsProvider).isNotEmpty;
       if (hadPending &&
-          (carriedTasks.isNotEmpty || activeRecovery.isNotEmpty) &&
+          (hasHistory || carriedTasks.isNotEmpty || activeRecovery.isNotEmpty) &&
           mounted) {
-        context.push('/recovery');
+        final last = lastVisit == null
+            ? ''
+            : '&last=${DateFormat('yyyy-MM-dd').format(lastVisit)}';
+        context.push(
+            '/checkin?days=${LastVisitService.daysSince(lastVisit)}$last');
       }
 
       // Handle "Open Task" tapped while app was killed (background isolate wrote

@@ -19,6 +19,7 @@ import '../../features/routines/create_routine_screen.dart';
 import '../../features/routines/edit_routine_screen.dart';
 import '../../features/routines/routine_detail_screen.dart';
 import '../../features/recovery/recovery_required_screen.dart';
+import '../../features/checkin/checkin_screen.dart';
 import '../../features/recovery/recovery_detail_screen.dart';
 import '../../features/recovery/recovery_feedback_screen.dart';
 import '../../features/stats/streaks_screen.dart';
@@ -144,6 +145,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavKey,
         builder: (_, state) =>
             RoutineDetailScreen(routineId: state.pathParameters['id']!),
+      ),
+
+      // ── Morning check-in (after the daily reset) ─────────────────────
+      GoRoute(
+        path: '/checkin',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, state) {
+          final q = state.uri.queryParameters;
+          return CheckinScreen(
+            daysAway: int.tryParse(q['days'] ?? '') ?? 1,
+            lastVisit: DateTime.tryParse(q['last'] ?? ''),
+          );
+        },
       ),
 
       // ── Recovery (full-screen push, no nav) ──────────────────────────

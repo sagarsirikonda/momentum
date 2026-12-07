@@ -239,6 +239,21 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
     NotificationService.instance.cancelTaskReminder(id);
   }
 
+  /// Moves a carried-over task to a future [date] as a normal scheduled task.
+  /// Its old reminder (for a day that has passed) is dropped.
+  Future<void> scheduleForDate(String id, DateTime date) async {
+    final task = state.firstWhere((t) => t.id == id,
+        orElse: () => throw StateError('Task $id not found'));
+    await updateTask(task.copyWith(
+      status: TaskStatus.pending,
+      addedToday: false,
+      scheduledDate: DateTime(date.year, date.month, date.day),
+      clearCarriedDays: true,
+      clearReminderAt: true,
+    ));
+    NotificationService.instance.cancelTaskReminder(id);
+  }
+
   Future<void> bringToToday(String id) async {
     final task = state.firstWhere((t) => t.id == id,
         orElse: () => throw StateError('Task $id not found'));
@@ -689,24 +704,6 @@ final dailyLogsProvider =
     StateNotifierProvider<DailyLogsNotifier, Map<String, DailyLog>>(
   (ref) => DailyLogsNotifier(),
 );
-
-/// Emits the set of "YYYY-MM-DD" strings that have a log for a given month.
-final loggedDatesProvider =
-    StreamProvider.family<Set<String>, ({int year, int month})>(
-  (ref, params) async* {
-    final logs = ref.watch(dailyLogsProvider);
-    final y = params.year.toString().padLeft(4, '0');
-    final m = params.month.toString().padLeft(2, '0');
-    yield logs.keys.where((k) => k.startsWith('$y-$m-')).toSet();
-  },
-);
-
-/// Emits the DailyLog for a specific date, or null if none exists.
-final logForDateProvider =
-    StreamProvider.family<DailyLog?, String>((ref, date) async* {
-  final logs = ref.watch(dailyLogsProvider);
-  yield logs[date];
-});
 
 /// Returns all logs whose date falls within [start, end] (inclusive).
 final logsForRangeProvider =

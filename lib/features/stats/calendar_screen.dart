@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/providers/app_providers.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
+import 'day_details.dart';
+import 'score_colors.dart';
 
+/// Month view where each day is shaded by its score, with the selected day's
+/// tasks and routines shown underneath.
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
@@ -16,213 +19,157 @@ class CalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
-  DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  static final _key = DateFormat('yyyy-MM-dd');
 
-  void _previousMonth() {
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime? _selected = DateUtils.dateOnly(DateTime.now());
+
+  bool get _isCurrentMonth {
+    final now = DateTime.now();
+    return _month.year == now.year && _month.month == now.month;
+  }
+
+  void _changeMonth(int delta) {
     setState(() {
-      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1);
+      _month = DateTime(_month.year, _month.month + delta);
+      // Today stays selected on the current month; elsewhere pick a day.
+      _selected = _isCurrentMonth ? DateUtils.dateOnly(DateTime.now()) : null;
     });
   }
 
-  void _nextMonth() {
-    setState(() {
-      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1);
-    });
-  }
-
-  List<DateTime?> _buildCalendarDays() {
-    final firstDay = DateTime(_currentMonth.year, _currentMonth.month, 1);
-    final startOffset = (firstDay.weekday - 1) % 7;
-    final daysInMonth =
-        DateTime(_currentMonth.year, _currentMonth.month + 1, 0).day;
-
-    final cells = <DateTime?>[];
-    for (int i = 0; i < startOffset; i++) {
-      cells.add(null);
-    }
-    for (int d = 1; d <= daysInMonth; d++) {
-      cells.add(DateTime(_currentMonth.year, _currentMonth.month, d));
-    }
-    while (cells.length % 7 != 0) {
-      cells.add(null);
-    }
-    return cells;
+  /// Leading blanks (Monday-first week), then each day of the month.
+  List<DateTime?> _cells() {
+    final first = DateTime(_month.year, _month.month, 1);
+    final days = DateUtils.getDaysInMonth(_month.year, _month.month);
+    return [
+      for (var i = 0; i < first.weekday - 1; i++) null,
+      for (var d = 1; d <= days; d++) DateTime(_month.year, _month.month, d),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final today = DateTime.now();
-    final cells = _buildCalendarDays();
-    final monthLabel = DateFormat('MMMM yyyy').format(_currentMonth);
-    final isCurrentMonth = _currentMonth.year == today.year &&
-        _currentMonth.month == today.month;
-    const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-    // Watch logged dates for the visible month from Firestore
-    final loggedDatesAsync = ref.watch(loggedDatesProvider(
-      (year: _currentMonth.year, month: _currentMonth.month),
-    ));
-    final loggedDates = loggedDatesAsync.value ?? {};
-
-    // Today has activity if score > 0 (no log doc yet — it's written at reset)
+    final logs = ref.watch(dailyLogsProvider);
     final todayScore = ref.watch(scoreProvider).today;
-    final todayStr = DateFormat('yyyy-MM-dd').format(today);
+    final today = DateUtils.dateOnly(DateTime.now());
 
-    // Build the effective set: past log docs + today if active
-    final effectiveDates = {
-      ...loggedDates,
-      if (isCurrentMonth && todayScore > 0) todayStr,
-    };
+    // Score per day: saved logs, plus today's live score once it's above 0
+    // (today's log is only written at the daily reset).
+    int? scoreOf(DateTime d) {
+      if (DateUtils.isSameDay(d, today)) return todayScore > 0 ? todayScore : null;
+      return logs[_key.format(d)]?.score;
+    }
+
+    final cells = _cells();
+    final monthScores = [
+      for (final d in cells)
+        if (d != null && scoreOf(d) != null) scoreOf(d)!,
+    ];
+    final summary = monthScores.isEmpty
+        ? 'No active days yet'
+        : '${monthScores.length} active '
+            '${monthScores.length == 1 ? 'day' : 'days'} · average '
+            '${(monthScores.reduce((a, b) => a + b) / monthScores.length).round()}';
 
     return _CalendarNavWrapper(
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           children: [
-            // Month navigation
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left_rounded,
-                        color: AppColors.textPrimary, size: 22),
-                    onPressed: _previousMonth,
-                  ),
-                  Text(monthLabel, style: AppTextStyles.headingSmall),
-                  IconButton(
-                    icon: Icon(
-                      Icons.chevron_right_rounded,
-                      color: isCurrentMonth
-                          ? AppColors.textMuted
-                          : AppColors.textPrimary,
-                      size: 22,
-                    ),
-                    onPressed: isCurrentMonth ? null : _nextMonth,
-                  ),
-                ],
-              ),
-            ),
-            // Weekday headers
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: weekdays
-                    .map((d) => Expanded(
-                          child: Center(
-                            child: Text(
-                              d,
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.textMuted,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ))
-                    .toList(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            // Calendar grid
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 7,
-                  mainAxisSpacing: 4,
-                  crossAxisSpacing: 4,
-                  childAspectRatio: 1,
-                ),
-                itemCount: cells.length,
-                itemBuilder: (context, index) {
-                  final date = cells[index];
-                  if (date == null) return const SizedBox.shrink();
-
-                  final dateStr =
-                      DateFormat('yyyy-MM-dd').format(date);
-                  final isToday = date.year == today.year &&
-                      date.month == today.month &&
-                      date.day == today.day;
-                  final isFuture =
-                      date.isAfter(today) && !isToday;
-                  final hasLog = effectiveDates.contains(dateStr);
-
-                  return GestureDetector(
-                    onTap: isFuture
-                        ? null
-                        : () => context
-                            .push('/calendar/log?date=$dateStr'),
-                    child: Opacity(
-                      opacity: isFuture ? 0.3 : 1.0,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: isToday
-                              ? AppColors.surfaceElevated
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(4),
-                          border: isToday
-                              ? Border.all(
-                                  color: AppColors.accent
-                                      .withValues(alpha: 0.5),
-                                )
-                              : null,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '${date.day}',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: isToday
-                                    ? AppColors.textPrimary
-                                    : AppColors.textSecondary,
-                                fontWeight: isToday
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                            if (hasLog) ...[
-                              const SizedBox(height: 2),
-                              Container(
-                                width: 4,
-                                height: 4,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.accent,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+            // ── Month header ────────────────────────────────────────────
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(DateFormat('MMMM').format(_month),
+                          style: AppTextStyles.headingLarge),
+                      const SizedBox(height: 2),
+                      Text(
+                        _month.year == today.year
+                            ? summary
+                            : '${_month.year} · $summary',
+                        style: AppTextStyles.bodySmall
+                            .copyWith(color: AppColors.textSecondary),
                       ),
-                    ),
-                  );
-                },
-              ),
+                    ],
+                  ),
+                ),
+                _MonthArrow(
+                  icon: Icons.chevron_left_rounded,
+                  label: 'Previous month',
+                  onTap: () => _changeMonth(-1),
+                ),
+                const SizedBox(width: 6),
+                _MonthArrow(
+                  icon: Icons.chevron_right_rounded,
+                  label: 'Next month',
+                  onTap: _isCurrentMonth ? null : () => _changeMonth(1),
+                ),
+              ],
             ),
             const SizedBox(height: 20),
-            // Legend
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: AppColors.accent,
-                      shape: BoxShape.circle,
+
+            // ── Weekdays ───────────────────────────────────────────────
+            Row(
+              children: [
+                for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+                  Expanded(
+                    child: Center(
+                      child: Text(d,
+                          style: AppTextStyles.caption
+                              .copyWith(color: AppColors.textSecondary)),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text('Logged day', style: AppTextStyles.caption),
-                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // ── Day grid ───────────────────────────────────────────────
+            GridView.count(
+              crossAxisCount: 7,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (final d in cells)
+                  d == null
+                      ? const SizedBox.shrink()
+                      : _DayCell(
+                          date: d,
+                          score: scoreOf(d),
+                          isToday: DateUtils.isSameDay(d, today),
+                          isFuture: d.isAfter(today),
+                          isSelected: _selected != null &&
+                              DateUtils.isSameDay(d, _selected),
+                          onTap: () => setState(() => _selected = d),
+                        ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ScoreHeatLegend(
+              style: AppTextStyles.caption
+                  .copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 20),
+
+            // ── Selected day ───────────────────────────────────────────
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
               ),
+              child: _selected == null
+                  ? Text(
+                      'Tap a day to see what you did.',
+                      style: AppTextStyles.bodyMedium
+                          .copyWith(color: AppColors.textSecondary),
+                    )
+                  : DayDetails(date: _selected!),
             ),
           ],
         ),
@@ -231,7 +178,106 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 }
 
-/// Wrapper that sets the calendar tab as active in the bottom nav.
+class _DayCell extends StatelessWidget {
+  final DateTime date;
+  final int? score;
+  final bool isToday;
+  final bool isFuture;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _DayCell({
+    required this.date,
+    required this.score,
+    required this.isToday,
+    required this.isFuture,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      '${date.day}',
+      style: AppTextStyles.bodySmall.copyWith(
+        color: isFuture
+            ? AppColors.textMuted
+            : scoreHeatTextColor(score),
+        fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
+      ),
+    );
+
+    // Selected: a light ring with a gap, so the day's own colour stays visible.
+    return Semantics(
+      button: !isFuture,
+      selected: isSelected,
+      label: DateFormat('EEEE d MMMM').format(date),
+      child: GestureDetector(
+        onTap: isFuture ? null : onTap,
+        child: Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? AppColors.textPrimary : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isFuture
+                  ? Colors.transparent
+                  : isToday && score == null
+                      ? AppColors.surface
+                      : scoreHeatColor(score),
+              borderRadius: BorderRadius.circular(7),
+              border: isToday && !isSelected
+                  ? Border.all(color: AppColors.textSecondary)
+                  : null,
+            ),
+            child: label,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthArrow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  const _MonthArrow({required this.icon, required this.label, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Tooltip(
+      message: label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Icon(
+            icon,
+            size: 22,
+            color: enabled ? AppColors.textPrimary : AppColors.textDisabled,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sets the calendar tab as active in the bottom nav.
 class _CalendarNavWrapper extends ConsumerWidget {
   final Widget child;
 
@@ -243,9 +289,6 @@ class _CalendarNavWrapper extends ConsumerWidget {
       ref.read(activeTabProvider.notifier).state = 1;
     });
 
-    return ScaffoldWithNav(
-      showNav: false,
-      child: child,
-    );
+    return ScaffoldWithNav(showNav: false, child: child);
   }
 }
