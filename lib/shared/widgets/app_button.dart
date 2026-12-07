@@ -56,6 +56,13 @@ class AppButton extends StatelessWidget {
     );
   }
 
+  Color get _foreground => switch (variant) {
+        AppButtonVariant.primary => AppColors.background,
+        AppButtonVariant.secondary => AppColors.textPrimary,
+        AppButtonVariant.ghost => AppColors.textSecondary,
+        AppButtonVariant.danger => AppColors.error,
+      };
+
   Widget _buildButton() {
     final content = isLoading
         ? const SizedBox(
@@ -71,7 +78,11 @@ class AppButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: 8)],
-              Text(label, style: AppTextStyles.labelLarge),
+              // The label takes the variant's foreground colour; labelLarge
+              // alone carries textPrimary, which made primary buttons show
+              // light text on the blue fill.
+              Text(label,
+                  style: AppTextStyles.labelLarge.copyWith(color: _foreground)),
             ],
           );
 
