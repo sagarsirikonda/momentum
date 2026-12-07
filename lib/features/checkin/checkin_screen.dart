@@ -59,7 +59,7 @@ class CheckinScreen extends ConsumerWidget {
       ];
     } else {
       final yLog = logs[_dayKey.format(now.subtract(const Duration(days: 1)))];
-      title = 'Good morning';
+      title = _greeting(now);
       subtitle = DateFormat('EEEE, d MMMM').format(now);
       summaryLabel = 'Yesterday';
       summary = [
@@ -128,6 +128,15 @@ class CheckinScreen extends ConsumerWidget {
     );
   }
 
+  /// The check-in shows on the first open after the daily reset, which can be
+  /// any time of day, so greet by the clock.
+  static String _greeting(DateTime now) {
+    final h = now.hour;
+    if (h >= 5 && h < 12) return 'Good morning';
+    if (h >= 12 && h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   static String? _titleOf(List<TaskModel> tasks, String? id) {
     if (id == null) return null;
     for (final t in tasks) {
@@ -149,7 +158,8 @@ class _SectionLabel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 32, bottom: 4),
       child: Text(text,
-          style: AppTextStyles.labelMedium.copyWith(color: AppColors.textMuted)),
+          style: AppTextStyles.labelMedium
+              .copyWith(color: AppColors.textSecondary)),
     );
   }
 }
