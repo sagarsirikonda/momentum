@@ -90,7 +90,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 animation: _loaderController,
                 builder: (context, _) {
                   return Transform.scale(
-                    scaleX: _loaderController.value,
+                    // Ease out: quick start, settles softly into full width.
+                    scaleX: Curves.easeOutCubic
+                        .transform(_loaderController.value),
                     child: Container(
                       width: screenWidth * 0.6,
                       height: 2,

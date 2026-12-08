@@ -1,7 +1,7 @@
 name: momentum
 description: A production-ready habit and routine tracker.
 publish_to: 'none'
-version: 2.2.2+3
+version: 3.0.0+4
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -56,11 +56,11 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_launcher_icons: ^0.14.3
 
-# NOTE: Android 8+ uses the hand-made adaptive icon in
-# android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml (with the
-# monochrome layer for Android 13 themed icons). After re-running
-# flutter_launcher_icons, check that file and the drawable/ic_launcher_*.xml
-# vectors are still there.
+# NOTE: the v3.0 icon is hand-built from assets/images/momentum_logo.png:
+# mipmap-*dpi/ic_launcher_foreground.png (mark fitted to the 66dp safe zone),
+# ic_launcher_monochrome.png (Android 13 themed icons), and the adaptive icon
+# in mipmap-anydpi-v26/ic_launcher.xml on a #17161F background. Re-running
+# flutter_launcher_icons would overwrite these, so check them afterwards.
 flutter_launcher_icons:
   android: true
   ios: false

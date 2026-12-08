@@ -61,7 +61,7 @@ class WhatIsMomentumScreen extends StatelessWidget {
                   style: AppTextStyles.appTitle.copyWith(
                     fontSize: 14,
                     letterSpacing: 4,
-                    color: AppColors.textMuted,
+                    color: AppColors.textDisabled,
                   ),
                 ),
               ).animate().fadeIn(duration: 250.ms),

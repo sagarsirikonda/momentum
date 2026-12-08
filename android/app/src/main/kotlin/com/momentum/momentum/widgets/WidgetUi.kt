@@ -34,16 +34,20 @@ import es.antonborri.home_widget.actionStartActivity
 
 /** Momentum's palette (lib/core/theme/app_colors.dart). */
 object WColors {
-    val background = Color(0xFF0F1115)
-    val surface = Color(0xFF161A22)
-    val border = Color(0xFF242B38)
-    val borderSubtle = Color(0xFF1C2130)
-    val textPrimary = Color(0xFFE6E8EC)
-    val textSecondary = Color(0xFF8892A4)
-    val textMuted = Color(0xFF4A5568)
-    val accent = Color(0xFF6B8AF6)
-    val accentDim = Color(0xFF3D5BCC)
-    val warning = Color(0xFFD4A84B)
+    val background = Color(0xFF17161F)
+    val surface = Color(0xFF211F2A)
+    val border = Color(0x1FDCD8EE)
+    val borderSubtle = Color(0x14DCD8EE)
+    val textPrimary = Color(0xFFF0EEF5)
+    val textSecondary = Color(0xFFAAA6B8)
+    val textMuted = Color(0xFF8E8A9E)
+    val accent = Color(0xFF568BFF)
+    val accentText = Color(0xFF8DB1FF)
+    val accentDim = Color(0xFF3D5FB8)
+    val accentWash = Color(0x29568BFF)
+    val checkbox = Color(0xFF6E6A7E)
+    val warning = Color(0xFFE9BE79)
+    val onAccent = Color(0xFF10182A)
     val white = Color(0xFFFFFFFF)
 }
 
@@ -58,7 +62,7 @@ fun wText(
     color = ColorProvider(color),
     fontSize = size,
     fontWeight = weight,
-    fontFamily = FontFamily.Serif,
+    fontFamily = FontFamily.SansSerif,
     textAlign = align,
     textDecoration = if (strike) TextDecoration.LineThrough else TextDecoration.None,
 )
@@ -102,7 +106,7 @@ fun PlusButton(context: Context, size: Dp = 30.dp) {
             .clickable(openApp(context, WidgetLinks.ADD)),
         contentAlignment = Alignment.Center,
     ) {
-        Text("+", style = wText(WColors.white, 18.sp, align = TextAlign.Center))
+        Text("+", style = wText(WColors.onAccent, 20.sp, weight = FontWeight.Bold, align = TextAlign.Center))
     }
 }
 
@@ -110,17 +114,17 @@ fun PlusButton(context: Context, size: Dp = 30.dp) {
 fun CheckBox(done: Boolean) {
     if (done) {
         Box(
-            modifier = GlanceModifier.size(16.dp).cornerRadius(3.dp).background(WColors.accentDim),
+            modifier = GlanceModifier.size(18.dp).cornerRadius(5.dp).background(WColors.accent),
             contentAlignment = Alignment.Center,
         ) {
-            Text("✓", style = wText(WColors.white, 10.sp, align = TextAlign.Center))
+            Text("✓", style = wText(WColors.onAccent, 11.sp, weight = FontWeight.Bold, align = TextAlign.Center))
         }
     } else {
         Box(
-            modifier = GlanceModifier.size(16.dp).cornerRadius(3.dp)
-                .background(WColors.textMuted).padding(1.5.dp),
+            modifier = GlanceModifier.size(18.dp).cornerRadius(5.dp)
+                .background(WColors.checkbox).padding(2.dp),
         ) {
-            Box(GlanceModifier.fillMaxSize().cornerRadius(2.dp).background(WColors.background)) {}
+            Box(GlanceModifier.fillMaxSize().cornerRadius(4.dp).background(WColors.background)) {}
         }
     }
 }

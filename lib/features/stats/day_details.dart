@@ -7,6 +7,7 @@ import '../../core/models/task_model.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../shared/widgets/app_components.dart';
 
 /// What happened on one day: score, tasks (done / not done) and routines
 /// (time logged / not logged).
@@ -43,18 +44,7 @@ class DayDetails extends ConsumerWidget {
                 ),
               ),
               if (day != null)
-                Text.rich(TextSpan(
-                  text: 'Score ',
-                  style: AppTextStyles.bodySmall
-                      .copyWith(color: AppColors.textSecondary),
-                  children: [
-                    TextSpan(
-                      text: '${day.score}',
-                      style: AppTextStyles.labelLarge
-                          .copyWith(color: AppColors.textPrimary),
-                    ),
-                  ],
-                )),
+                AppTag('Score ${day.score}', tone: TagTone.accent, pill: true),
             ],
           ),
           const SizedBox(height: 12),
@@ -158,21 +148,7 @@ class _TaskLine extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          Container(
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: done ? AppColors.accent : Colors.transparent,
-              border: done
-                  ? null
-                  : Border.all(color: AppColors.textSecondary, width: 1.5),
-            ),
-            child: done
-                ? const Icon(Icons.check_rounded,
-                    size: 12, color: AppColors.background)
-                : null,
-          ),
+          AppCheck(checked: done, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -215,8 +191,9 @@ class _RoutineLine extends StatelessWidget {
                 logged
                     ? _formatMins(routine.totalLoggedMinutes)
                     : 'Not logged',
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: logged ? AppColors.success : AppColors.textSecondary,
+                style: AppTextStyles.labelLarge.copyWith(
+                  color:
+                      logged ? AppColors.accentSoftText : AppColors.textSecondary,
                 ),
               ),
             ],

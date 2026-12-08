@@ -38,7 +38,7 @@ class AccountDeletionScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppColors.error.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
                 ),
                 child: Row(
@@ -92,7 +92,7 @@ class AccountDeletionScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Account', style: AppTextStyles.labelLarge),
+                    Text('Account', style: AppTextStyles.headingSmall),
                     const SizedBox(height: 6),
                     Text(
                       'Deletes your account and all associated data permanently.',

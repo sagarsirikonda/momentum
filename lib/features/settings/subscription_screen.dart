@@ -231,9 +231,9 @@ class _StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: isPro
-            ? AppColors.accent.withValues(alpha: 0.15)
+            ? AppColors.accentWash
             : AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isPro ? AppColors.accent : AppColors.border,
         ),

@@ -178,7 +178,7 @@ class _CarriedTaskItem extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isUrgent
                 ? AppColors.warning.withValues(alpha: 0.6)
@@ -206,7 +206,7 @@ class _CarriedTaskItem extends StatelessWidget {
                 color: isUrgent
                     ? AppColors.warning.withValues(alpha: 0.12)
                     : AppColors.surfaceElevated,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                 remaining == 0
@@ -241,7 +241,7 @@ class _RecoveryItem extends ConsumerWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
@@ -268,7 +268,7 @@ class _RecoveryItem extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
               color: AppColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
             child: Text(

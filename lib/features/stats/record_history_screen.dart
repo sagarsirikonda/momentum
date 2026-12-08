@@ -7,6 +7,8 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/app_components.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
 import 'year_heatmap.dart';
 
@@ -32,66 +34,45 @@ class RecordHistoryScreen extends ConsumerWidget {
     return ScaffoldWithNav(
       showNav: false,
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 28),
-              Text('Record', style: AppTextStyles.headingLarge),
-              const SizedBox(height: 24),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ── Insights ──────────────────────────────────────
-                      _InsightsListItem(
-                        isPro: isPro,
-                        onTap: isPro
-                            ? () => context.push('/insights')
-                            : () => _showProPrompt(context),
-                      ),
-                      const Divider(
-                          color: AppColors.border, height: 1, thickness: 1),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Period summary',
-                        style: AppTextStyles.labelMedium
-                            .copyWith(color: AppColors.textMuted),
-                      ),
-                      const SizedBox(height: 4),
-                      // ── Period ranges ─────────────────────────────────
-                      ..._ranges.asMap().entries.map((entry) {
-                        final item = entry.value;
-                        final isLast = entry.key == _ranges.length - 1;
-                        final locked = item.requiresPro && !isPro;
-                        return _RangeListItem(
-                          item: item,
-                          locked: locked,
-                          showDivider: !isLast,
-                          onTap: locked
-                              ? () => _showProPrompt(context)
-                              : item.range == 'custom'
-                                  ? () => _pickCustomRange(context)
-                                  : () => context.push(
-                                        '/record/summary?range=${item.range}',
-                                      ),
-                        );
-                      }),
-                      const SizedBox(height: 16),
-                      const Divider(
-                          color: AppColors.border, height: 1, thickness: 1),
-                      const SizedBox(height: 16),
-                      // ── Year heatmap ──────────────────────────────────
-                      const YearHeatmap(),
-                      const SizedBox(height: 24),
-                    ],
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          children: [
+            Text('Record', style: AppTextStyles.displayMedium),
+            const SizedBox(height: 22),
+
+            // ── Insights ──────────────────────────────────────────────
+            _InsightsCard(
+              isPro: isPro,
+              onTap: isPro
+                  ? () => context.push('/insights')
+                  : () => _showProPrompt(context),
+            ),
+            const SizedBox(height: 28),
+
+            // ── Period summary ────────────────────────────────────────
+            const SectionHeader(title: 'Period summary'),
+            const SizedBox(height: 12),
+            GroupCard(
+              children: [
+                for (final item in _ranges)
+                  _RangeRow(
+                    item: item,
+                    locked: item.requiresPro && !isPro,
+                    onTap: item.requiresPro && !isPro
+                        ? () => _showProPrompt(context)
+                        : item.range == 'custom'
+                            ? () => _pickCustomRange(context)
+                            : () => context.push(
+                                  '/record/summary?range=${item.range}',
+                                ),
                   ),
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 28),
+
+            // ── Year heatmap ──────────────────────────────────────────
+            const YearHeatmap(),
+          ],
         ),
       ),
     );
@@ -129,10 +110,6 @@ class RecordHistoryScreen extends ConsumerWidget {
   void _showProPrompt(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-      ),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
         child: Column(
@@ -168,64 +145,54 @@ class RecordHistoryScreen extends ConsumerWidget {
   }
 }
 
-// ── Insights list item ────────────────────────────────────────────────────────
+// ── Insights card ─────────────────────────────────────────────────────────────
 
-class _InsightsListItem extends StatelessWidget {
+class _InsightsCard extends StatelessWidget {
   final bool isPro;
   final VoidCallback onTap;
 
-  const _InsightsListItem({required this.isPro, required this.onTap});
+  const _InsightsCard({required this.isPro, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return AppCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Insights',
-                style: AppTextStyles.bodyLarge.copyWith(
-                  color: isPro ? AppColors.textPrimary : AppColors.textMuted,
-                ),
-              ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.violetWash,
+              borderRadius: BorderRadius.circular(AppRadii.control),
             ),
-            if (!isPro)
-              const Icon(
-                Icons.lock_outline_rounded,
-                size: 16,
-                color: AppColors.textMuted,
-              )
-            else ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                      color: AppColors.accent.withValues(alpha: 0.3)),
-                ),
-                child: Text(
-                  'PRO',
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.accent,
-                    fontSize: 9,
-                    letterSpacing: 1,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textSecondary,
-                size: 20,
-              ),
-            ],
-          ],
-        ),
+            child: const Icon(Icons.insights_rounded,
+                size: 22, color: AppColors.violetText),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Insights',
+                    style: AppTextStyles.bodyLarge
+                        .copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text('Trends, best days, top routines',
+                    style: AppTextStyles.bodySmall),
+              ],
+            ),
+          ),
+          if (isPro)
+            const AppTag('PRO', tone: TagTone.violet)
+          else
+            const Icon(Icons.lock_outline_rounded,
+                size: 18, color: AppColors.textSecondary),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded,
+              color: AppColors.textSecondary),
+        ],
       ),
     );
   }
@@ -242,62 +209,72 @@ class _RangeItem {
     required this.range,
     required this.requiresPro,
   });
+
+  /// The dates this range covers, shown quietly on the right.
+  String get hint {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    String span(DateTime a, DateTime b) => a.month == b.month
+        ? '${a.day} – ${DateFormat('d MMM').format(b)}'
+        : '${DateFormat('d MMM').format(a)} – ${DateFormat('d MMM').format(b)}';
+    switch (range) {
+      case 'this_week':
+        return span(monday, monday.add(const Duration(days: 6)));
+      case 'last_week':
+        final start = monday.subtract(const Duration(days: 7));
+        return span(start, start.add(const Duration(days: 6)));
+      case 'this_month':
+        return DateFormat('MMMM').format(today);
+      case 'last_month':
+        return DateFormat('MMMM').format(DateTime(today.year, today.month - 1));
+      default:
+        return 'Pick dates';
+    }
+  }
 }
 
-// ── List item ─────────────────────────────────────────────────────────────────
+// ── Period row ────────────────────────────────────────────────────────────────
 
-class _RangeListItem extends StatelessWidget {
+class _RangeRow extends StatelessWidget {
   final _RangeItem item;
   final bool locked;
-  final bool showDivider;
   final VoidCallback onTap;
 
-  const _RangeListItem({
+  const _RangeRow({
     required this.item,
     required this.locked,
-    required this.showDivider,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(4),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.label,
-                    style: AppTextStyles.bodyLarge.copyWith(
-                      color:
-                          locked ? AppColors.textMuted : AppColors.textPrimary,
-                    ),
-                  ),
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 56,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                item.label,
+                style: AppTextStyles.bodyLarge.copyWith(
+                  color: locked ? AppColors.textMuted : AppColors.textPrimary,
                 ),
-                if (locked)
-                  const Icon(
-                    Icons.lock_outline_rounded,
-                    size: 16,
-                    color: AppColors.textMuted,
-                  )
-                else
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textSecondary,
-                    size: 20,
-                  ),
-              ],
+              ),
             ),
-          ),
+            if (locked)
+              const Icon(Icons.lock_outline_rounded,
+                  size: 16, color: AppColors.textMuted)
+            else ...[
+              Text(item.hint, style: AppTextStyles.bodySmall),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded,
+                  color: AppColors.textSecondary),
+            ],
+          ],
         ),
-        if (showDivider)
-          const Divider(color: AppColors.border, height: 1, thickness: 1),
-      ],
+      ),
     );
   }
 }

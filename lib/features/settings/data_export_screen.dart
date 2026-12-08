@@ -296,7 +296,7 @@ class _DataExportScreenState extends ConsumerState<DataExportScreen> {
               const SizedBox(height: 28),
 
               // Delivery
-              Text('Delivery', style: AppTextStyles.labelLarge),
+              Text('Delivery', style: AppTextStyles.headingSmall),
               const SizedBox(height: 8),
               Text(
                 'Shared via system share sheet',
@@ -374,7 +374,7 @@ class _FormatOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(

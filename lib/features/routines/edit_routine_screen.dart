@@ -120,7 +120,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceElevated,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           side: const BorderSide(color: AppColors.border),
         ),
         title: Text('Delete routine?', style: AppTextStyles.headingSmall),
@@ -282,7 +282,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                     horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Row(
@@ -325,7 +325,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                               horizontal: 12, vertical: 14),
                           decoration: BoxDecoration(
                             color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: AppColors.accent),
                           ),
                           child: Row(
@@ -358,7 +358,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                               horizontal: 12, vertical: 14),
                           decoration: BoxDecoration(
                             color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: AppColors.accent),
                           ),
                           child: Row(
@@ -550,15 +550,15 @@ class _StyledDropdown<T> extends StatelessWidget {
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: AppColors.border),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: AppColors.border),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(12),
               borderSide:
                   const BorderSide(color: AppColors.accent, width: 1.5),
             ),

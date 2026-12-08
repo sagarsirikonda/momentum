@@ -141,7 +141,7 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Account', style: AppTextStyles.headingLarge),
+                  Text('Account', style: AppTextStyles.displayMedium),
                   const SizedBox(height: 4),
                   Builder(builder: (_) {
                     final user = ref.watch(currentUserProvider).value;
@@ -259,7 +259,7 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                   const SizedBox(height: 24),
                   Center(
                     child: Text(
-                      '2.2.2',
+                      '3.0.0',
                       style: AppTextStyles.caption,
                     ),
                   ),
