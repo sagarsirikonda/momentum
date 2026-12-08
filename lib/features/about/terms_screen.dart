@@ -67,7 +67,7 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: AppTextStyles.labelLarge),
+          Text(title, style: AppTextStyles.headingSmall),
           const SizedBox(height: 8),
           Text(
             body,

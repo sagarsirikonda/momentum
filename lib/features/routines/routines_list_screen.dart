@@ -125,10 +125,10 @@ class RoutinesListScreen extends ConsumerWidget {
               right: 20,
               child: FloatingActionButton(
                 backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.background,
+                foregroundColor: AppColors.onAccent,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 onPressed: () => context.push('/routines/create'),
                 child: const Icon(Icons.add_rounded),
@@ -211,7 +211,7 @@ class _RoutineListCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.border),
         ),
         child: Row(
@@ -220,7 +220,9 @@ class _RoutineListCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(routine.name, style: AppTextStyles.labelLarge),
+                  Text(routine.name,
+                      style: AppTextStyles.bodyLarge
+                          .copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Row(
                     children: [

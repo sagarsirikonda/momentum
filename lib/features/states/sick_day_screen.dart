@@ -53,7 +53,7 @@ class _SickDayScreenState extends State<SickDayScreen> {
               const SizedBox(height: 28),
 
               // Duration section
-              Text('Duration', style: AppTextStyles.labelLarge),
+              Text('Duration', style: AppTextStyles.headingSmall),
               const SizedBox(height: 12),
               _DurationOption(
                 label: 'Today only',
@@ -75,7 +75,7 @@ class _SickDayScreenState extends State<SickDayScreen> {
               // Acknowledgement checkbox
               InkWell(
                 onTap: () => setState(() => _understood = !_understood),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -97,7 +97,7 @@ class _SickDayScreenState extends State<SickDayScreen> {
                       ),
                       child: _understood
                           ? const Icon(Icons.check_rounded,
-                              size: 14, color: AppColors.background)
+                              size: 14, color: AppColors.onAccent)
                           : null,
                     ),
                     const SizedBox(width: 12),
@@ -146,7 +146,7 @@ class _DurationOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(

@@ -47,70 +47,77 @@ class AppButton extends StatelessWidget {
 
     return AnimatedOpacity(
       duration: AppTheme.fast,
-      opacity: disabled ? 0.4 : 1.0,
+      opacity: disabled ? 0.45 : 1.0,
       child: SizedBox(
         width: fullWidth ? double.infinity : null,
-        height: 48,
+        height: 50,
         child: _buildButton(),
       ),
     );
   }
 
   Color get _foreground => switch (variant) {
-        AppButtonVariant.primary => AppColors.background,
-        AppButtonVariant.secondary => AppColors.textPrimary,
+        AppButtonVariant.primary => AppColors.onAccent,
+        AppButtonVariant.secondary => AppColors.accentSoftText,
         AppButtonVariant.ghost => AppColors.textSecondary,
         AppButtonVariant.danger => AppColors.error,
       };
 
+  static final _shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(AppRadii.field),
+  );
+
   Widget _buildButton() {
     final content = isLoading
-        ? const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 1.5,
-              color: AppColors.textPrimary,
-            ),
+        ? SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2, color: _foreground),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: 8)],
-              // The label takes the variant's foreground colour; labelLarge
-              // alone carries textPrimary, which made primary buttons show
-              // light text on the blue fill.
+              // The label takes the variant's foreground colour (labelLarge
+              // alone would be light text, unreadable on the blue fill).
               Text(label,
-                  style: AppTextStyles.labelLarge.copyWith(color: _foreground)),
+                  style: AppTextStyles.labelLarge.copyWith(
+                      color: _foreground, fontWeight: FontWeight.w700)),
             ],
           );
 
     switch (variant) {
       case AppButtonVariant.primary:
-        return ElevatedButton(
-          onPressed: onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accent,
-            foregroundColor: AppColors.background,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
-            ),
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+        // Blue gradient fill; the button itself is transparent over it.
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: AppGradients.primary,
+            borderRadius: BorderRadius.circular(AppRadii.field),
           ),
-          child: content,
+          child: ElevatedButton(
+            onPressed: onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              disabledBackgroundColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              foregroundColor: _foreground,
+              shape: _shape,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+            ),
+            child: content,
+          ),
         );
       case AppButtonVariant.secondary:
         return OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.textPrimary,
-            side: const BorderSide(color: AppColors.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            backgroundColor: AppColors.accentWash,
+            foregroundColor: _foreground,
+            side: const BorderSide(color: AppColors.accentBorder),
+            shape: _shape,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
           ),
           child: content,
         );
@@ -118,10 +125,8 @@ class AppButton extends StatelessWidget {
         return TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.textSecondary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
-            ),
+            foregroundColor: _foreground,
+            shape: _shape,
             padding: const EdgeInsets.symmetric(horizontal: 16),
           ),
           child: content,
@@ -130,11 +135,9 @@ class AppButton extends StatelessWidget {
         return OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.error,
-            side: const BorderSide(color: AppColors.error, width: 0.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
-            ),
+            foregroundColor: _foreground,
+            side: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
+            shape: _shape,
             padding: const EdgeInsets.symmetric(horizontal: 24),
           ),
           child: content,

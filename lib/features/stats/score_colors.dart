@@ -5,16 +5,16 @@ import '../../core/theme/app_colors.dart';
 /// Shades for a day's score, shared by the calendar and the year heatmap so
 /// both read the same: no log → dark, then four steps of the accent.
 Color scoreHeatColor(int? score) {
-  if (score == null) return AppColors.surfaceElevated;
+  if (score == null) return const Color(0xFF2E2B3A);
   if (score >= 75) return AppColors.accent;
-  if (score >= 50) return AppColors.accent.withValues(alpha: 0.7);
-  if (score >= 25) return AppColors.accent.withValues(alpha: 0.45);
-  return AppColors.accent.withValues(alpha: 0.25);
+  if (score >= 50) return const Color(0xFF4A6CD0);
+  if (score >= 25) return const Color(0xFF3A4F8E);
+  return const Color(0xFF2F3A5E);
 }
 
 /// Readable text on top of [scoreHeatColor].
 Color scoreHeatTextColor(int? score) =>
-    score != null && score >= 75 ? AppColors.background : AppColors.textPrimary;
+    score != null && score >= 75 ? AppColors.onAccent : AppColors.textPrimary;
 
 /// "Less → More" legend swatches, in order.
 final List<Color> scoreHeatLegend = [
@@ -44,7 +44,7 @@ class ScoreHeatLegend extends StatelessWidget {
             margin: const EdgeInsets.only(right: 3),
             decoration: BoxDecoration(
               color: c,
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: BorderRadius.circular(3),
             ),
           ),
         Text(' More', style: style),

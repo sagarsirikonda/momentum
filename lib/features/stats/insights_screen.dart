@@ -187,7 +187,7 @@ class _PeriodSelector extends StatelessWidget {
                 decoration: BoxDecoration(
                   color:
                       isActive ? AppColors.accent : AppColors.surface,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isActive ? AppColors.accent : AppColors.border,
                   ),
@@ -502,7 +502,7 @@ class _HighlightCallout extends StatelessWidget {
           color: AppColors.accent.withValues(alpha: 0.08),
           border: Border.all(
               color: AppColors.accent.withValues(alpha: 0.25)),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
@@ -743,7 +743,7 @@ class _StreakGrid extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -812,8 +812,8 @@ class _ProBadge extends StatelessWidget {
         padding:
             const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: AppColors.accent.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(4),
+          color: AppColors.accentWash,
+          borderRadius: BorderRadius.circular(12),
           border:
               Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
         ),

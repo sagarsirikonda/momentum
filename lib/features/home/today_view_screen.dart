@@ -19,6 +19,9 @@ import '../../core/services/purchase_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/app_components.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
 
 class TodayViewScreen extends ConsumerStatefulWidget {
@@ -299,10 +302,6 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-      ),
       builder: (_) => _SuggestionsSheet(
         onAccept: _acceptSuggestion,
         onSkip: _skipSuggestion,
@@ -314,7 +313,8 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   Widget build(BuildContext context) {
     final tasks = ref.watch(todayTasksProvider);
     final upcomingTasks = ref.watch(upcomingTasksProvider);
-    final carriedTasks = ref.watch(carriedOverTasksProvider);
+    final carriedTasks = [...ref.watch(carriedOverTasksProvider)]
+      ..sort((a, b) => (b.carriedDays ?? 1).compareTo(a.carriedDays ?? 1));
     final recoveryTasks = ref.watch(activeRecoveryTasksProvider);
     final visibleRecoveryTasks = ref.watch(visibleRecoveryTasksProvider);
     final routines = ref.watch(todayRoutinesProvider);
@@ -326,531 +326,161 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
         carriedTasks.isEmpty &&
         recoveryTasks.isEmpty;
 
+    final tasksLeft =
+        tasks.where((t) => t.status != TaskStatus.completed).length;
+    final now = DateTime.now();
+    final routinesLogged = routines
+        .where((r) => r.recentLogs.any((l) => DateUtils.isSameDay(l.date, now)))
+        .length;
+
+    // One flat list of sections; spacing between groups is uniform.
+    final sections = <Widget>[
+      _TodayHeader(now: now),
+      _ScoreCard(
+        score: score,
+        streakDays: streak.current,
+        onOpenScore: () => context.push('/scores'),
+        onOpenStreak: () => context.push('/streaks'),
+      ),
+      if (pendingSuggestions.isNotEmpty)
+        _SuggestionsGroup(
+          suggestions: pendingSuggestions,
+          expanded: _suggestionsExpanded,
+          onToggle: () =>
+              setState(() => _suggestionsExpanded = !_suggestionsExpanded),
+          onAccept: _acceptSuggestion,
+          onSkip: _skipSuggestion,
+        ),
+      if (isEmpty)
+        _EmptyTodayState(
+          onAddTask: () => context.push('/tasks/create'),
+          onAddRoutine: () => context.push('/routines/create'),
+        )
+      else ...[
+        // ── Tasks ────────────────────────────────────────────────────────
+        _Section(
+          header: SectionHeader(
+            title: 'Tasks',
+            detail: tasks.isEmpty
+                ? null
+                : tasksLeft == 0
+                    ? 'all done'
+                    : '$tasksLeft of ${tasks.length} left',
+          ),
+          child: GroupCard(
+            tone: GroupTone.raised,
+            children: [
+              if (tasks.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Text('Nothing planned yet.',
+                      style: AppTextStyles.bodyMedium
+                          .copyWith(color: AppColors.textSecondary)),
+                ),
+              for (final t in tasks) _TaskRow(task: t),
+              _AddRow(
+                label: 'Add a task',
+                onTap: () => context.push('/tasks/create'),
+              ),
+            ],
+          ),
+        ),
+
+        // ── Carried over ────────────────────────────────────────────────
+        if (carriedTasks.isNotEmpty)
+          _Section(
+            header: const SectionHeader(
+                title: 'Carried over', detail: 'from earlier days'),
+            child: GroupCard(
+              children: [for (final t in carriedTasks) _CarriedRow(task: t)],
+            ),
+          ),
+
+        // ── Recovery ────────────────────────────────────────────────────
+        if (visibleRecoveryTasks.isNotEmpty)
+          _Section(
+            header: SectionHeader(
+              title: 'Recovery',
+              detail: recoveryTasks.isEmpty
+                  ? 'all done'
+                  : 'keeps your streak safe',
+            ),
+            child: GroupCard(
+              tone: GroupTone.violet,
+              children: [
+                for (final t in visibleRecoveryTasks) _RecoveryTaskRow(task: t),
+              ],
+            ),
+          ),
+
+        // ── Upcoming (collapsible) ──────────────────────────────────────
+        if (upcomingTasks.isNotEmpty)
+          _UpcomingGroup(
+            tasks: upcomingTasks,
+            expanded: _upcomingExpanded,
+            onToggle: () =>
+                setState(() => _upcomingExpanded = !_upcomingExpanded),
+          ),
+
+        // ── Routines ────────────────────────────────────────────────────
+        _Section(
+          header: SectionHeader(
+            title: 'Routines',
+            detail: routines.isEmpty
+                ? null
+                : '$routinesLogged of ${routines.length} logged',
+            action: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _QuietLink(
+                    label: 'Manage', onTap: () => context.push('/routines')),
+                IconButton(
+                  tooltip: 'New routine',
+                  onPressed: () => context.push('/routines/create'),
+                  icon: const Icon(Icons.add_rounded,
+                      color: AppColors.accentText, size: 22),
+                ),
+              ],
+            ),
+          ),
+          child: routines.isEmpty
+              ? GroupCard(children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: Text('No routines for today.',
+                        style: AppTextStyles.bodyMedium
+                            .copyWith(color: AppColors.textSecondary)),
+                  ),
+                ])
+              : Column(
+                  children: [
+                    for (var i = 0; i < routines.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 12),
+                      _RoutineCard(routine: routines[i]),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    ];
+
     return ScaffoldWithNav(
       showNav: false,
       child: SafeArea(
         child: RefreshIndicator(
           color: AppColors.accent,
-          backgroundColor: AppColors.surface,
+          backgroundColor: AppColors.surfaceElevated,
           onRefresh: () async {
             await Future.delayed(const Duration(milliseconds: 300));
           },
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text('Today', style: AppTextStyles.headingLarge),
-                          Text(
-                            DateFormat('EEE, d MMM').format(DateTime.now()),
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ).animate().fadeIn(duration: 200.ms),
-
-                      const SizedBox(height: 16),
-
-                      // Score + Streak chips
-                      Row(
-                        children: [
-                          _ScoreChip(
-                            label: '${score.today} / ${score.total}',
-                            onTap: () => context.push('/scores'),
-                          ),
-                          const SizedBox(width: 10),
-                          _StreakChip(
-                            days: streak.current,
-                            onTap: () => context.push('/streaks'),
-                          ),
-                        ],
-                      ).animate().fadeIn(duration: 220.ms, delay: 40.ms),
-
-                      // ── Suggestions collapsible ──────────────────────────
-                      if (pendingSuggestions.isNotEmpty) ...[
-                        const SizedBox(height: 20),
-                        GestureDetector(
-                          onTap: () => setState(() =>
-                              _suggestionsExpanded = !_suggestionsExpanded),
-                          child: Row(
-                            children: [
-                              Text('Suggested for today',
-                                  style: AppTextStyles.labelMedium.copyWith(
-                                      color: AppColors.textSecondary)),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accent.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  '${pendingSuggestions.length}',
-                                  style: AppTextStyles.labelSmall
-                                      .copyWith(color: AppColors.accent),
-                                ),
-                              ),
-                              const Spacer(),
-                              AnimatedRotation(
-                                turns: _suggestionsExpanded ? 0.5 : 0,
-                                duration: const Duration(milliseconds: 200),
-                                child: const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 18,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_suggestionsExpanded) ...[
-                          const SizedBox(height: 8),
-                          ...pendingSuggestions.map((t) => Padding(
-                                padding:
-                                    const EdgeInsets.only(bottom: 8),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 12),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(
-                                        color: AppColors.border),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(t.title,
-                                                style:
-                                                    AppTextStyles.bodyLarge),
-                                            const SizedBox(height: 2),
-                                            Text(t.scheduleLabel,
-                                                style: AppTextStyles.caption
-                                                    .copyWith(
-                                                        color: AppColors
-                                                            .textMuted)),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      TextButton(
-                                        onPressed: () => _skipSuggestion(t),
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 6),
-                                          minimumSize: Size.zero,
-                                          tapTargetSize: MaterialTapTargetSize
-                                              .shrinkWrap,
-                                        ),
-                                        child: Text('Skip',
-                                            style: AppTextStyles.labelSmall
-                                                .copyWith(
-                                                    color:
-                                                        AppColors.textMuted)),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      ElevatedButton(
-                                        onPressed: () =>
-                                            _acceptSuggestion(t),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.accent,
-                                          foregroundColor:
-                                              AppColors.background,
-                                          elevation: 0,
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 14, vertical: 7),
-                                          minimumSize: Size.zero,
-                                          tapTargetSize: MaterialTapTargetSize
-                                              .shrinkWrap,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                        ),
-                                        child: Text('Add',
-                                            style: AppTextStyles.labelSmall
-                                                .copyWith(
-                                                    color: Colors.white,
-                                                    fontWeight:
-                                                        FontWeight.w600)),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )),
-                        ],
-                      ],
-
-                      const SizedBox(height: 28),
-                    ],
-                  ),
-                ),
-              ),
-
-              if (isEmpty) ...[
-                // ── Empty state ──────────────────────────────────────────────
-                SliverToBoxAdapter(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: MediaQuery.of(context).size.height * 0.5,
-                    ),
-                    child: _EmptyTodayState(
-                      onAddTask: () => context.push('/tasks/create'),
-                      onAddRoutine: () => context.push('/routines/create'),
-                    ),
-                  ).animate().fadeIn(duration: 250.ms).slideY(begin: 0.04, end: 0),
-                ),
-                // ── Upcoming tasks still visible when scrolling ──────────────
-                if (upcomingTasks.isNotEmpty) ...[
-                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: GestureDetector(
-                        onTap: () => setState(
-                            () => _upcomingExpanded = !_upcomingExpanded),
-                        child: Row(
-                          children: [
-                            Text('Upcoming tasks',
-                                style: AppTextStyles.labelMedium.copyWith(
-                                    color: AppColors.textSecondary)),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceElevated,
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Text(
-                                '${upcomingTasks.length}',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                    color: AppColors.textSecondary),
-                              ),
-                            ),
-                            const Spacer(),
-                            AnimatedRotation(
-                              turns: _upcomingExpanded ? 0.5 : 0,
-                              duration: const Duration(milliseconds: 200),
-                              child: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 18,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ).animate().fadeIn(duration: 200.ms),
-                  ),
-                  if (_upcomingExpanded)
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final task = upcomingTasks[index];
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                            child: _UpcomingTaskRow(task: task),
-                          )
-                              .animate()
-                              .fadeIn(
-                                  duration: 180.ms, delay: (index * 25).ms)
-                              .slideY(begin: 0.03, end: 0);
-                        },
-                        childCount: upcomingTasks.length,
-                      ),
-                    ),
-                ],
-              ] else ...[
-                // ── Tasks Section ────────────────────────────────────────────
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _SectionHeader(
-                      title: 'Tasks',
-                      count: tasks.length,
-                      onAdd: () => context.push('/tasks/create'),
-                    ),
-                  ).animate().fadeIn(duration: 220.ms, delay: 60.ms),
-                ),
-
-                const SliverToBoxAdapter(child: SizedBox(height: 10)),
-
-                if (tasks.isEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 32),
-                      child: Center(
-                        child: Text(
-                          'No tasks for today',
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ).animate().fadeIn(duration: 200.ms),
-                  )
-                else
-                  SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final task = tasks[index];
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                          child: _TaskRow(task: task),
-                        )
-                            .animate()
-                            .fadeIn(
-                                duration: 200.ms,
-                                delay: (60 + index * 30).ms)
-                            .slideY(begin: 0.04, end: 0);
-                      },
-                      childCount: tasks.length,
-                    ),
-                  ),
-
-                // ── Carried-over tasks banner ────────────────────────────────
-                if (carriedTasks.isNotEmpty) ...[
-                  const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: GestureDetector(
-                        onTap: () => context.push('/recovery'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 11),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                                color:
-                                    AppColors.warning.withValues(alpha: 0.5)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.restore_rounded,
-                                  size: 16, color: AppColors.warning),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  '${carriedTasks.length} pending task${carriedTasks.length == 1 ? '' : 's'}',
-                                  style: AppTextStyles.bodySmall
-                                      .copyWith(color: AppColors.warning),
-                                ),
-                              ),
-                              Text(
-                                'Recover',
-                                style: AppTextStyles.labelSmall
-                                    .copyWith(color: AppColors.warning),
-                              ),
-                              const SizedBox(width: 2),
-                              const Icon(Icons.chevron_right_rounded,
-                                  size: 16, color: AppColors.warning),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ).animate().fadeIn(duration: 200.ms),
-                  ),
-                ],
-
-                // ── Recovery Tasks Section ───────────────────────────────────
-                if (visibleRecoveryTasks.isNotEmpty) ...[
-                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(
-                        children: [
-                          Text('Recovery tasks',
-                              style: AppTextStyles.headingSmall),
-                          const SizedBox(width: 8),
-                          // Badge shows only pending count
-                          if (recoveryTasks.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceElevated,
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Text(
-                                '${recoveryTasks.length}',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                    color: AppColors.textSecondary),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ).animate().fadeIn(duration: 220.ms, delay: 70.ms),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 4)),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                      child: Text(
-                        'Complete these to restore your momentum.',
-                        style: AppTextStyles.bodySmall
-                            .copyWith(color: AppColors.textSecondary),
-                      ),
-                    ).animate().fadeIn(duration: 200.ms, delay: 80.ms),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 10)),
-                  SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final task = visibleRecoveryTasks[index];
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                          child: _RecoveryTaskRow(task: task),
-                        )
-                            .animate()
-                            .fadeIn(
-                                duration: 200.ms,
-                                delay: (70 + index * 30).ms)
-                            .slideY(begin: 0.04, end: 0);
-                      },
-                      childCount: visibleRecoveryTasks.length,
-                    ),
-                  ),
-                ],
-
-                // ── Upcoming Tasks Section ───────────────────────────────────
-                if (upcomingTasks.isNotEmpty) ...[
-                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: GestureDetector(
-                        onTap: () => setState(
-                            () => _upcomingExpanded = !_upcomingExpanded),
-                        child: Row(
-                          children: [
-                            Text('Upcoming tasks',
-                                style: AppTextStyles.labelMedium.copyWith(
-                                    color: AppColors.textSecondary)),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceElevated,
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Text(
-                                '${upcomingTasks.length}',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                    color: AppColors.textSecondary),
-                              ),
-                            ),
-                            const Spacer(),
-                            AnimatedRotation(
-                              turns: _upcomingExpanded ? 0.5 : 0,
-                              duration: const Duration(milliseconds: 200),
-                              child: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 18,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ).animate().fadeIn(duration: 200.ms),
-                  ),
-                  if (_upcomingExpanded)
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final task = upcomingTasks[index];
-                          return Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                            child: _UpcomingTaskRow(task: task),
-                          )
-                              .animate()
-                              .fadeIn(
-                                  duration: 180.ms,
-                                  delay: (index * 25).ms)
-                              .slideY(begin: 0.03, end: 0);
-                        },
-                        childCount: upcomingTasks.length,
-                      ),
-                    ),
-                ],
-
-                const SliverToBoxAdapter(child: SizedBox(height: 20)),
-
-                // ── Routines Section ─────────────────────────────────────────
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _SectionHeader(
-                      title: 'Routines',
-                      onManage: () => context.push('/routines'),
-                      onAdd: () => context.push('/routines/create'),
-                    ),
-                  ).animate().fadeIn(duration: 220.ms, delay: 80.ms),
-                ),
-
-                const SliverToBoxAdapter(child: SizedBox(height: 10)),
-
-                if (routines.isEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 32),
-                      child: Center(
-                        child: Text(
-                          'No routines yet',
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ).animate().fadeIn(duration: 200.ms),
-                  )
-                else
-                  SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final routine = routines[index];
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                          child: _RoutineCard(routine: routine),
-                        )
-                            .animate()
-                            .fadeIn(
-                                duration: 200.ms,
-                                delay: (80 + index * 30).ms)
-                            .slideY(begin: 0.04, end: 0);
-                      },
-                      childCount: routines.length,
-                    ),
-                  ),
-              ],
-
-              const SliverToBoxAdapter(child: SizedBox(height: 32)),
-            ],
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 40),
+            itemCount: sections.length,
+            separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 18 : 28),
+            itemBuilder: (_, i) => sections[i]
+                .animate()
+                .fadeIn(duration: 220.ms, delay: (i * 35).ms)
+                .slideY(begin: 0.03, end: 0),
           ),
         ),
       ),
@@ -858,145 +488,334 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   }
 }
 
-// ── Section Header ─────────────────────────────────────────────────────────────
+// ── Layout helpers ────────────────────────────────────────────────────────────
 
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final int? count;
-  final VoidCallback? onAdd;
-  final VoidCallback? onManage;
+class _Section extends StatelessWidget {
+  final Widget header;
+  final Widget child;
 
-  const _SectionHeader({
-    required this.title,
-    this.count,
-    this.onAdd,
-    this.onManage,
+  const _Section({required this.header, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [header, const SizedBox(height: 12), child],
+    );
+  }
+}
+
+class _QuietLink extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _QuietLink({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.textSecondary,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: const Size(0, 40),
+      ),
+      child: Text(label,
+          style: AppTextStyles.labelLarge
+              .copyWith(color: AppColors.textSecondary)),
+    );
+  }
+}
+
+/// Compact action button used inside rows: blue gradient or blue wash.
+class _RowButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final bool primary;
+
+  const _RowButton({
+    required this.label,
+    required this.onTap,
+    this.primary = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Material(
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: primary ? AppGradients.primary : null,
+          color: primary ? null : AppColors.accentWash,
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          border: primary ? null : Border.all(color: AppColors.accentBorder),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: AppTextStyles.labelLarge.copyWith(
+                color: primary ? AppColors.onAccent : AppColors.accentSoftText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Last row of the Tasks group: "+ Add a task".
+class _AddRow extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _AddRow({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 54,
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 34,
+              child: Icon(Icons.add_rounded,
+                  size: 22, color: AppColors.accentText),
+            ),
+            const SizedBox(width: 6),
+            Text(label,
+                style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.accentText, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Header ────────────────────────────────────────────────────────────────────
+
+class _TodayHeader extends StatelessWidget {
+  final DateTime now;
+
+  const _TodayHeader({required this.now});
+
+  String get _greeting {
+    final h = now.hour;
+    if (h >= 5 && h < 12) return 'Good morning';
+    if (h >= 12 && h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppTextStyles.headingSmall),
-        if (count != null) ...[
-          const SizedBox(width: 8),
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Text(
-              '$count',
-              style: AppTextStyles.labelSmall.copyWith(
-                color: AppColors.textSecondary,
+        Text(_greeting,
+            style: AppTextStyles.bodyMedium
+                .copyWith(color: AppColors.textSecondary)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+                child: Text('Today', style: AppTextStyles.displayMedium)),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                DateFormat('EEE, d MMM').format(now),
+                style: AppTextStyles.bodyMedium
+                    .copyWith(color: AppColors.textSecondary),
               ),
             ),
-          ),
-        ],
-        const Spacer(),
-        if (onManage != null)
-          GestureDetector(
-            onTap: onManage,
-            child: Text(
-              'Manage',
-              style: AppTextStyles.labelSmall.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        if (onManage != null && onAdd != null)
-          const SizedBox(width: 12),
-        if (onAdd != null)
-          GestureDetector(
-            onTap: onAdd,
-            child: const Icon(
-              Icons.add_rounded,
-              size: 22,
-              color: AppColors.textSecondary,
-            ),
-          ),
+          ],
+        ),
       ],
     );
   }
 }
 
-// ── Score Chip ──────────────────────────────────────────────────────────────
+// ── Score card ────────────────────────────────────────────────────────────────
 
-class _ScoreChip extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
+class _ScoreCard extends StatelessWidget {
+  final ScoreState score;
+  final int streakDays;
+  final VoidCallback onOpenScore;
+  final VoidCallback onOpenStreak;
 
-  const _ScoreChip({required this.label, required this.onTap});
+  const _ScoreCard({
+    required this.score,
+    required this.streakDays,
+    required this.onOpenScore,
+    required this.onOpenStreak,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceElevated,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.star_rounded,
-                size: 14, color: AppColors.accent),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: AppTextStyles.labelMedium
-                  .copyWith(color: AppColors.textPrimary),
+    Widget line(String label, int value, int max) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            children: [
+              Expanded(
+                  child: Text(label,
+                      style: AppTextStyles.bodySmall
+                          .copyWith(color: AppColors.textSecondary))),
+              Text.rich(TextSpan(
+                text: '$value',
+                style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textPrimary, fontWeight: FontWeight.w700),
+                children: [
+                  TextSpan(
+                    text: max > 0 ? ' / $max' : '',
+                    style: AppTextStyles.bodySmall
+                        .copyWith(color: AppColors.textMuted),
+                  ),
+                ],
+              )),
+            ],
+          ),
+        );
+
+    return AppCard(
+      onTap: onOpenScore,
+      padding: const EdgeInsets.fromLTRB(16, 14, 18, 14),
+      child: Row(
+        children: [
+          ScoreGauge(score: score.today, size: 86),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                line('Tasks', score.tasksPoints, 50),
+                line('Routines', score.routinesPoints, 40),
+                line('Consistency', score.consistencyPoints, 10),
+                if (score.recoveryPoints > 0)
+                  line('Recovery bonus', score.recoveryPoints, 0),
+                const SizedBox(height: 6),
+                const Divider(height: 1),
+                InkWell(
+                  onTap: onOpenStreak,
+                  borderRadius: BorderRadius.circular(AppRadii.chip),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 2),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.local_fire_department_rounded,
+                            size: 16, color: AppColors.streak),
+                        const SizedBox(width: 6),
+                        Text(
+                          streakDays == 1 ? '1-day streak' : '$streakDays-day streak',
+                          style: AppTextStyles.bodySmall
+                              .copyWith(color: AppColors.textPrimary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ── Streak Chip ─────────────────────────────────────────────────────────────
+// ── Suggestions ───────────────────────────────────────────────────────────────
 
-class _StreakChip extends StatelessWidget {
-  final int days;
-  final VoidCallback onTap;
+class _SuggestionsGroup extends StatelessWidget {
+  final List<RepeatTemplate> suggestions;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final Future<void> Function(RepeatTemplate) onAccept;
+  final Future<void> Function(RepeatTemplate) onSkip;
 
-  const _StreakChip({required this.days, required this.onTap});
+  const _SuggestionsGroup({
+    required this.suggestions,
+    required this.expanded,
+    required this.onToggle,
+    required this.onAccept,
+    required this.onSkip,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceElevated,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('🔥', style: TextStyle(fontSize: 13)),
-            const SizedBox(width: 6),
-            Text(
-              '$days days',
-              style: AppTextStyles.labelMedium
-                  .copyWith(color: AppColors.textPrimary),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: onToggle,
+          borderRadius: BorderRadius.circular(AppRadii.chip),
+          child: SizedBox(
+            height: 36,
+            child: GroupLabel(
+              'Suggested for today · ${suggestions.length}',
+              leading: const Icon(Icons.auto_awesome_outlined,
+                  size: 16, color: AppColors.violet),
+              trailing: AnimatedRotation(
+                turns: expanded ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: const Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 20, color: AppColors.textSecondary),
+              ),
             ),
-          ],
+          ),
         ),
-      ),
+        if (expanded) ...[
+          const SizedBox(height: 8),
+          GroupCard(
+            children: [
+              for (final t in suggestions)
+                SizedBox(
+                  height: 64,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(t.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodyMedium
+                                    .copyWith(fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 2),
+                            Text(t.scheduleLabel, style: AppTextStyles.bodySmall),
+                          ],
+                        ),
+                      ),
+                      _QuietLink(label: 'Skip', onTap: () => onSkip(t)),
+                      _RowButton(
+                          label: 'Add', primary: true, onTap: () => onAccept(t)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
 
-// ── Task Row ────────────────────────────────────────────────────────────────
+// ── Task row ──────────────────────────────────────────────────────────────────
+
+String _effortLabel(TaskEffort e) => switch (e) {
+      TaskEffort.low => 'Low',
+      TaskEffort.medium => 'Medium',
+      TaskEffort.high => 'High',
+    };
 
 class _TaskRow extends ConsumerWidget {
   final TaskModel task;
@@ -1007,84 +826,73 @@ class _TaskRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isCompleted = task.status == TaskStatus.completed;
     final isCarried = task.status == TaskStatus.carriedOver;
+    final meta = [
+      _effortLabel(task.effort),
+      if (task.reminderAt != null)
+        DateFormat('h:mm a').format(task.reminderAt!),
+    ].join(' · ');
 
-    return GestureDetector(
+    return InkWell(
       onTap: () => context.push('/tasks/${task.id}'),
       onLongPress: () => context.push('/tasks/${task.id}/edit'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: AppColors.border),
-        ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 68),
         child: Row(
           children: [
-            // Checkbox
-            GestureDetector(
-              onTap: () {
-                ref.read(tasksProvider.notifier).toggleComplete(task.id);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: isCompleted
-                      ? AppColors.accent
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(2),
-                  border: Border.all(
-                    color: isCompleted
-                        ? AppColors.accent
-                        : AppColors.border,
-                    width: 1.5,
-                  ),
+            InkResponse(
+              onTap: () =>
+                  ref.read(tasksProvider.notifier).toggleComplete(task.id),
+              radius: 24,
+              child: SizedBox(
+                width: 34,
+                height: 44,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppCheck(checked: isCompleted),
                 ),
-                child: isCompleted
-                    ? const Icon(Icons.check_rounded,
-                        size: 14, color: AppColors.background)
-                    : null,
               ),
             ),
-            const SizedBox(width: 12),
-
-            // Title
+            const SizedBox(width: 6),
             Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       task.title,
-                      style: AppTextStyles.bodyMedium.copyWith(
+                      style: AppTextStyles.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: isCompleted
                             ? AppColors.textMuted
                             : AppColors.textPrimary,
-                        decoration: isCompleted
-                            ? TextDecoration.lineThrough
-                            : null,
+                        decoration:
+                            isCompleted ? TextDecoration.lineThrough : null,
                         decorationColor: AppColors.textMuted,
                       ),
                     ),
-                  ),
-                  if (isCarried) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(height: 3),
                     Text(
-                      '(carried)',
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textMuted,
+                      meta,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: isCompleted
+                            ? AppColors.textDisabled
+                            : AppColors.textSecondary,
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
-
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => context.push('/tasks/${task.id}/edit'),
-              child: const Icon(Icons.edit_outlined,
-                  size: 16, color: AppColors.textMuted),
+            if (isCarried) ...[
+              const AppTag('carried'),
+              const SizedBox(width: 4),
+            ],
+            IconButton(
+              tooltip: 'Edit task',
+              onPressed: () => context.push('/tasks/${task.id}/edit'),
+              icon: const Icon(Icons.edit_outlined,
+                  size: 18, color: AppColors.textMuted),
             ),
           ],
         ),
@@ -1093,7 +901,66 @@ class _TaskRow extends ConsumerWidget {
   }
 }
 
-// ── Recovery Task Row ────────────────────────────────────────────────────────
+// ── Carried-over row ──────────────────────────────────────────────────────────
+
+class _CarriedRow extends ConsumerWidget {
+  final TaskModel task;
+
+  const _CarriedRow({required this.task});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final days = (task.carriedDays ?? 1).clamp(1, 3);
+    return InkWell(
+      onTap: () => context.push('/recovery/${task.id}'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 74),
+        child: Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(task.title,
+                        style: AppTextStyles.bodyLarge
+                            .copyWith(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    AppTag(
+                      days >= 2
+                          ? 'Day $days of 3 · expires tomorrow'
+                          : 'Day $days of 3',
+                      tone: days >= 2 ? TagTone.warning : TagTone.neutral,
+                      pill: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            _RowButton(
+              label: 'Add to today',
+              onTap: () {
+                if (hasDuplicateTodayTask(
+                    ref.read(todayTasksProvider), task.title,
+                    excludeId: task.id)) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text('“${task.title}” already exists for today'),
+                  ));
+                  return;
+                }
+                ref.read(tasksProvider.notifier).bringToToday(task.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Recovery task row ─────────────────────────────────────────────────────────
 
 class _RecoveryTaskRow extends ConsumerWidget {
   final RecoveryTask task;
@@ -1103,79 +970,109 @@ class _RecoveryTaskRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final done = task.status == RecoveryStatus.completed;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: done ? AppColors.border.withValues(alpha: 0.4) : AppColors.border,
-        ),
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () {
-              final notifier = ref.read(recoveryTasksProvider.notifier);
-              done
-                  ? notifier.uncompleteTask(task.id)
-                  : notifier.completeTask(task.id);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: done ? AppColors.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(
-                  color: done ? AppColors.accent : AppColors.border,
-                  width: 1.5,
+    String? source;
+    if (task.sourceTaskId != null) {
+      for (final t in ref.watch(tasksProvider)) {
+        if (t.id == task.sourceTaskId) source = t.title;
+      }
+    }
+    final meta = [
+      'Level ${task.level}',
+      if (source != null) 'for “$source”',
+    ].join(' · ');
+
+    return InkWell(
+      onTap: () {
+        final notifier = ref.read(recoveryTasksProvider.notifier);
+        done ? notifier.uncompleteTask(task.id) : notifier.completeTask(task.id);
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 68),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AppCheck(checked: done, violet: true),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.title,
+                      style: AppTextStyles.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: done ? AppColors.textMuted : AppColors.textPrimary,
+                        decoration: done ? TextDecoration.lineThrough : null,
+                        decorationColor: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(meta, style: AppTextStyles.bodySmall),
+                  ],
                 ),
               ),
-              child: done
-                  ? const Icon(Icons.check_rounded,
-                      size: 14, color: Colors.white)
-                  : null,
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              task.title,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: done ? AppColors.textMuted : null,
-                decoration:
-                    done ? TextDecoration.lineThrough : TextDecoration.none,
-                decorationColor: AppColors.textMuted,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Text(
-              '+${task.points}',
-              style: AppTextStyles.caption.copyWith(
-                color: done
-                    ? AppColors.textMuted
-                    : AppColors.accent,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            AppTag('+${task.points}',
+                tone: done ? TagTone.neutral : TagTone.violet, pill: true),
+          ],
+        ),
       ),
     );
   }
 }
 
-// ── Upcoming Task Row (compact) ──────────────────────────────────────────────
+// ── Upcoming ──────────────────────────────────────────────────────────────────
+
+class _UpcomingGroup extends StatelessWidget {
+  final List<TaskModel> tasks;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  const _UpcomingGroup({
+    required this.tasks,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: onToggle,
+          borderRadius: BorderRadius.circular(AppRadii.chip),
+          child: SizedBox(
+            height: 36,
+            child: GroupLabel(
+              'Upcoming · ${tasks.length}',
+              leading: const Icon(Icons.event_outlined,
+                  size: 16, color: AppColors.textSecondary),
+              trailing: AnimatedRotation(
+                turns: expanded ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: const Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 20, color: AppColors.textSecondary),
+              ),
+            ),
+          ),
+        ),
+        if (expanded) ...[
+          const SizedBox(height: 8),
+          GroupCard(children: [for (final t in tasks) _UpcomingTaskRow(task: t)]),
+        ],
+      ],
+    );
+  }
+}
 
 class _UpcomingTaskRow extends StatelessWidget {
   final TaskModel task;
@@ -1185,36 +1082,22 @@ class _UpcomingTaskRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateLabel = task.scheduledDate != null
-        ? DateFormat('EEE, MMM d').format(task.scheduledDate!)
+        ? DateFormat('EEE, d MMM').format(task.scheduledDate!)
         : '';
-
-    return GestureDetector(
+    return InkWell(
       onTap: () => context.push('/tasks/${task.id}/edit'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: AppColors.border),
-        ),
+      child: SizedBox(
+        height: 54,
         child: Row(
           children: [
-            const Icon(Icons.calendar_today_rounded,
-                size: 13, color: AppColors.textMuted),
-            const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                task.title,
-                style: AppTextStyles.bodySmall
-                    .copyWith(color: AppColors.textSecondary),
-              ),
+              child: Text(task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodyMedium),
             ),
             const SizedBox(width: 8),
-            Text(
-              dateLabel,
-              style: AppTextStyles.caption
-                  .copyWith(color: AppColors.textMuted),
-            ),
+            Text(dateLabel, style: AppTextStyles.bodySmall),
           ],
         ),
       ),
@@ -1260,16 +1143,6 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
     final picked = await showTimePicker(
       context: context,
       initialTime: (isStart ? _startTime : _endTime) ?? TimeOfDay.now(),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: AppColors.accent,
-            surface: AppColors.surface,
-            onSurface: AppColors.textPrimary,
-          ),
-        ),
-        child: child!,
-      ),
     );
     if (picked == null) return;
     setState(() {
@@ -1331,19 +1204,26 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
     final isLoggedToday = todayLogs.isNotEmpty;
     final totalMinsToday =
         todayLogs.fold(0, (sum, l) => sum + l.minutesLogged);
+    final planned = widget.routine.totalMinutes;
+    final meta = [
+      widget.routine.durationLabel,
+      if (widget.routine.plannedTimeLabel != null)
+        widget.routine.plannedTimeLabel!,
+    ].join(' · ');
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(4),
+        gradient: AppGradients.card,
+        borderRadius: BorderRadius.circular(AppRadii.cardLarge),
         border: Border.all(
           color: isExpanded ? AppColors.accent : AppColors.border,
+          width: isExpanded ? 1.5 : 1,
         ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Card header — left half opens routine detail, right half
           // expands/collapses logging (same as the Log button).
@@ -1351,95 +1231,86 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
             behavior: HitTestBehavior.opaque,
             onTap: () => context.push('/routines/${widget.routine.id}'),
             child: Stack(
-            children: [
-            Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(widget.routine.name,
-                                style: AppTextStyles.labelLarge),
-                            const SizedBox(height: 4),
-                            Row(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(widget.routine.durationLabel,
-                                    style: AppTextStyles.bodySmall),
-                                if (widget.routine.plannedTimeLabel !=
-                                    null) ...[
-                                  Text('  ·  ',
-                                      style: AppTextStyles.bodySmall),
-                                  Text(widget.routine.plannedTimeLabel!,
-                                      style: AppTextStyles.bodySmall),
-                                ],
+                                Text(widget.routine.name,
+                                    style: AppTextStyles.bodyLarge.copyWith(
+                                        fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 3),
+                                Text(meta, style: AppTextStyles.bodySmall),
                               ],
                             ),
-                          ],
-                        ),
-                    ),
-                    const SizedBox(width: 10),
-                    // "Log" / "Logged" button
-                    GestureDetector(
-                      onTap: () => _toggleLog(
-                          isExpanded: isExpanded,
-                          isLoggedToday: isLoggedToday),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: (!isLoggedToday && isExpanded)
-                              ? AppColors.accent.withValues(alpha: 0.10)
-                              : AppColors.surfaceElevated,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: (!isLoggedToday && isExpanded)
-                                ? AppColors.accent
-                                : AppColors.border,
                           ),
-                        ),
-                        child: Text(
-                          isLoggedToday ? 'Logged' : 'Log',
-                          style: AppTextStyles.labelMedium.copyWith(
-                            color: (!isLoggedToday && isExpanded)
-                                ? AppColors.accent
-                                : AppColors.textPrimary,
+                          const SizedBox(width: 10),
+                          if (isLoggedToday)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.check_rounded,
+                                    size: 18, color: AppColors.accentSoftText),
+                                const SizedBox(width: 4),
+                                Text('Logged',
+                                    style: AppTextStyles.labelLarge.copyWith(
+                                        color: AppColors.accentSoftText,
+                                        fontWeight: FontWeight.w700)),
+                              ],
+                            )
+                          else
+                            _RowButton(
+                              label: 'Log time',
+                              onTap: () => _toggleLog(
+                                  isExpanded: isExpanded,
+                                  isLoggedToday: isLoggedToday),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Text('Progress',
+                              style: AppTextStyles.caption
+                                  .copyWith(color: AppColors.textSecondary)),
+                          const Spacer(),
+                          Text(
+                            '${_formatMins(totalMinsToday)} / ${_formatMins(planned)}',
+                            style: AppTextStyles.caption
+                                .copyWith(color: AppColors.textSecondary),
                           ),
-                        ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      AppProgressBar(
+                          value: planned > 0 ? totalMinsToday / planned : 0),
+                    ],
+                  ),
+                ),
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: 0.5,
+                      heightFactor: 1,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _toggleLog(
+                            isExpanded: isExpanded,
+                            isLoggedToday: isLoggedToday),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _RoutineProgressBar(
-                  logged: totalMinsToday,
-                  planned: widget.routine.totalMinutes,
-                  formatMins: _formatMins,
+                  ),
                 ),
               ],
             ),
-          ),
-            Positioned.fill(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: FractionallySizedBox(
-                  widthFactor: 0.5,
-                  heightFactor: 1,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _toggleLog(
-                        isExpanded: isExpanded,
-                        isLoggedToday: isLoggedToday),
-                  ),
-                ),
-              ),
-            ),
-            ],
-          ),
           ),
 
           // Expandable content
@@ -1512,102 +1383,69 @@ class _RoutineLogPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+    String? duration;
+    if (startTime != null && endTime != null) {
+      final startMins = startTime!.hour * 60 + startTime!.minute;
+      final endMins = endTime!.hour * 60 + endTime!.minute;
+      int diff = endMins - startMins;
+      if (diff < 0) diff += 1440; // cross-midnight
+      diff = diff.clamp(0, 1440);
+      final h = diff ~/ 60;
+      final m = diff % 60;
+      duration = h > 0 ? '${h}h ${m}m' : '${m}m';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Divider(color: AppColors.border, height: 1),
-          const SizedBox(height: 12),
-          Text(
-            'Log actual time',
-            style: AppTextStyles.labelMedium
-                .copyWith(color: AppColors.textSecondary),
-          ),
+          const Divider(height: 1),
+          const SizedBox(height: 14),
+          Text('Log actual time',
+              style: AppTextStyles.labelMedium
+                  .copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: _TimePicker(
-                  label: 'Start',
-                  time: startTime,
-                  onTap: onPickStart,
-                ),
+                    label: 'Started', time: startTime, onTap: onPickStart),
               ),
-              const SizedBox(width: 12),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(Icons.arrow_forward_rounded,
+                    size: 16, color: AppColors.textSecondary),
+              ),
               Expanded(
                 child: _TimePicker(
-                  label: 'End',
-                  time: endTime,
-                  onTap: onPickEnd,
-                ),
+                    label: 'Finished', time: endTime, onTap: onPickEnd),
               ),
             ],
           ),
-          if (startTime != null && endTime != null) ...[
-            const SizedBox(height: 8),
-            Builder(builder: (context) {
-              final startMins = startTime!.hour * 60 + startTime!.minute;
-              final endMins = endTime!.hour * 60 + endTime!.minute;
-              int diff = endMins - startMins;
-              if (diff < 0) diff += 1440; // cross-midnight
-              diff = diff.clamp(0, 1440);
-              final h = diff ~/ 60;
-              final m = diff % 60;
-              return Text(
-                'Duration: ${h > 0 ? '${h}h ${m}m' : '${m}m'}',
-                style:
-                    AppTextStyles.caption.copyWith(color: AppColors.accent),
-              );
-            }),
+          if (duration != null) ...[
+            const SizedBox(height: 10),
+            Text('Duration: $duration',
+                style: AppTextStyles.bodySmall
+                    .copyWith(color: AppColors.accentText)),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Row(
             children: [
               if (onCancel != null) ...[
                 Expanded(
-                  child: SizedBox(
-                    height: 42,
-                    child: OutlinedButton(
-                      onPressed: onCancel,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        side: const BorderSide(color: AppColors.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: Text(
-                        'Cancel',
-                        style: AppTextStyles.labelLarge
-                            .copyWith(color: AppColors.textSecondary),
-                      ),
-                    ),
-                  ),
+                  child: AppButton.ghost(
+                      label: 'Cancel', fullWidth: true, onPressed: onCancel),
                 ),
                 const SizedBox(width: 10),
               ],
               Expanded(
                 flex: 2,
-                child: SizedBox(
-                  height: 42,
-                  child: ElevatedButton(
-                    onPressed: (startTime != null && endTime != null)
-                        ? onDone
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.background,
-                      disabledBackgroundColor: AppColors.surfaceElevated,
-                      disabledForegroundColor: AppColors.textMuted,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: Text('Done', style: AppTextStyles.labelLarge),
-                  ),
+                child: AppButton(
+                  label: 'Save log',
+                  fullWidth: true,
+                  onPressed:
+                      (startTime != null && endTime != null) ? onDone : null,
                 ),
               ),
             ],
@@ -1637,114 +1475,69 @@ class _LogHistoryPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Divider(color: AppColors.border, height: 1),
-          const SizedBox(height: 12),
-          Text(
-            "Today's sessions",
-            style: AppTextStyles.labelMedium
-                .copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 8),
-          ...todayLogs.asMap().entries.map((entry) {
-            final i = entry.key;
-            final log = entry.value;
-            final hasTime =
-                log.actualStart != null && log.actualEnd != null;
-            return Padding(
-              padding: EdgeInsets.only(top: i > 0 ? 6 : 0, bottom: 2),
-              child: Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: AppColors.accent,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      hasTime
-                          ? '${log.actualStart!.format()} – ${log.actualEnd!.format()}  ·  ${formatMins(log.minutesLogged)}'
-                          : formatMins(log.minutesLogged),
-                      style: AppTextStyles.bodySmall
-                          .copyWith(color: AppColors.textSecondary),
-                    ),
-                  ),
-                  if (onDeleteLog != null) ...[
-                    const SizedBox(width: 4),
-                    GestureDetector(
-                      onTap: () => onDeleteLog!(i),
-                      child: const Icon(Icons.close_rounded,
-                          size: 14, color: AppColors.textMuted),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          }),
+          const Divider(height: 1),
           const SizedBox(height: 14),
+          Text("Today's sessions",
+              style: AppTextStyles.labelMedium
+                  .copyWith(color: AppColors.textSecondary)),
+          const SizedBox(height: 6),
+          for (var i = 0; i < todayLogs.length; i++)
+            Builder(builder: (_) {
+              final log = todayLogs[i];
+              final hasTime = log.actualStart != null && log.actualEnd != null;
+              return SizedBox(
+                height: 40,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                          color: AppColors.accent, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        hasTime
+                            ? '${log.actualStart!.format()} – ${log.actualEnd!.format()}  ·  ${formatMins(log.minutesLogged)}'
+                            : formatMins(log.minutesLogged),
+                        style: AppTextStyles.bodyMedium,
+                      ),
+                    ),
+                    if (onDeleteLog != null)
+                      IconButton(
+                        tooltip: 'Remove this session',
+                        onPressed: () => onDeleteLog!(i),
+                        icon: const Icon(Icons.close_rounded,
+                            size: 18, color: AppColors.textMuted),
+                      ),
+                  ],
+                ),
+              );
+            }),
+          const SizedBox(height: 12),
           Row(
             children: [
               if (onCancel != null) ...[
                 Expanded(
-                  child: GestureDetector(
-                    onTap: onCancel,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Close',
-                            style: AppTextStyles.labelMedium
-                                .copyWith(color: AppColors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  child: AppButton.ghost(
+                      label: 'Close', fullWidth: true, onPressed: onCancel),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
               ],
               Expanded(
                 flex: 2,
-                child: GestureDetector(
-                  onTap: onLogAgain,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppColors.accent),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.add_rounded,
-                            size: 15, color: AppColors.accent),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Log again',
-                          style: AppTextStyles.labelMedium
-                              .copyWith(color: AppColors.accent),
-                        ),
-                      ],
-                    ),
-                  ),
+                child: AppButton.secondary(
+                  label: 'Log again',
+                  fullWidth: true,
+                  leading: const Icon(Icons.add_rounded,
+                      size: 18, color: AppColors.accentSoftText),
+                  onPressed: onLogAgain,
                 ),
               ),
             ],
@@ -1770,102 +1563,37 @@ class _TimePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTextStyles.labelSmall),
-        const SizedBox(height: 6),
-        GestureDetector(
+    final set = time != null;
+    return Material(
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          border: Border.all(color: set ? AppColors.accent : AppColors.border),
+        ),
+        child: InkWell(
           onTap: onTap,
-          child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(
-                color: time != null ? AppColors.accent : AppColors.border,
-              ),
-            ),
-            child: Row(
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.access_time_rounded,
-                    size: 15,
-                    color: time != null
-                        ? AppColors.accent
-                        : AppColors.textSecondary),
-                const SizedBox(width: 6),
+                Text(label, style: AppTextStyles.labelSmall),
+                const SizedBox(height: 2),
                 Text(
-                  time != null ? time!.format(context) : 'Tap to set',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: time != null
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+                  set ? time!.format(context) : 'Tap to set',
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    color: set ? AppColors.textPrimary : AppColors.textMuted,
+                    fontWeight: set ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
               ],
             ),
           ),
         ),
-      ],
-    );
-  }
-}
-
-// ── Routine Progress Bar ─────────────────────────────────────────────────────
-
-class _RoutineProgressBar extends StatelessWidget {
-  final int logged;
-  final int planned;
-  final String Function(int) formatMins;
-
-  const _RoutineProgressBar({
-    required this.logged,
-    required this.planned,
-    required this.formatMins,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final progress = planned > 0 ? (logged / planned).clamp(0.0, 1.0) : 0.0;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              'Progress',
-              style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
-            ),
-            const Spacer(),
-            Text(
-              '${formatMins(logged)} / ${formatMins(planned)}',
-              style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
-            ),
-          ],
-        ),
-        const SizedBox(height: 5),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(2),
-          child: Stack(
-            children: [
-              Container(height: 3, color: AppColors.border),
-              FractionallySizedBox(
-                widthFactor: progress,
-                child: Container(
-                  height: 3,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [AppColors.accentDim, AppColors.accent],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -1883,60 +1611,33 @@ class _EmptyTodayState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(40, 0, 40, 80),
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.description_outlined,
-            size: 48,
-            color: AppColors.textPrimary.withValues(alpha: 0.25),
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppColors.accentWash,
+              borderRadius: BorderRadius.circular(AppRadii.card),
+            ),
+            child: const Icon(Icons.wb_sunny_outlined,
+                size: 26, color: AppColors.accentSoftText),
           ),
-          const SizedBox(height: 20),
-          Text(
-            'Nothing scheduled for today.',
-            style: AppTextStyles.bodyLarge
-                .copyWith(color: AppColors.textPrimary),
-            textAlign: TextAlign.center,
-          ),
+          const SizedBox(height: 18),
+          Text('Nothing planned yet',
+              style: AppTextStyles.headingSmall, textAlign: TextAlign.center),
+          const SizedBox(height: 6),
+          Text('Add what you want to focus on today.',
+              style: AppTextStyles.bodyMedium
+                  .copyWith(color: AppColors.textSecondary),
+              textAlign: TextAlign.center),
+          const SizedBox(height: 24),
+          AppButton(label: 'Add task', fullWidth: true, onPressed: onAddTask),
           const SizedBox(height: 8),
-          Text(
-            'Add what you want to focus on.',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textSecondary.withValues(alpha: 0.8),
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 32),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: onAddTask,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.background,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              child: Text('Add task', style: AppTextStyles.labelLarge),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: TextButton(
-              onPressed: onAddRoutine,
-              child: Text(
-                'Add routine',
-                style: AppTextStyles.labelLarge
-                    .copyWith(color: AppColors.textSecondary),
-              ),
-            ),
-          ),
+          AppButton.ghost(
+              label: 'Add routine', fullWidth: true, onPressed: onAddRoutine),
         ],
       ),
     );
@@ -1961,14 +1662,17 @@ class _SuggestionsSheet extends ConsumerWidget {
       maxChildSize: 0.85,
       expand: false,
       builder: (_, controller) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
-          Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(2),
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.textDisabled,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -1976,99 +1680,74 @@ class _SuggestionsSheet extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Text('Suggested for today',
-                    style: AppTextStyles.headingSmall),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text('Dismiss',
-                      style: AppTextStyles.labelMedium
-                          .copyWith(color: AppColors.textMuted)),
+                Expanded(
+                  child: Text('Suggested for today',
+                      style: AppTextStyles.headingMedium),
                 ),
+                _QuietLink(
+                    label: 'Dismiss',
+                    onTap: () => Navigator.of(context).pop()),
               ],
             ),
           ),
-          const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               'These are from your repeat templates. Add what fits today.',
-              style:
-                  AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+              style: AppTextStyles.bodySmall,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Expanded(
             child: suggestions.isEmpty
                 ? Center(
                     child: Text('All done!',
                         style: AppTextStyles.bodyMedium
-                            .copyWith(color: AppColors.textMuted)),
+                            .copyWith(color: AppColors.textSecondary)),
                   )
-                : ListView.separated(
+                : ListView(
                     controller: controller,
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    itemCount: suggestions.length,
-                    separatorBuilder: (_, __) =>
-                        const Divider(color: AppColors.border, height: 1),
-                    itemBuilder: (_, i) {
-                      final t = suggestions[i];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GroupCard(
+                        children: [
+                          for (final t in suggestions)
+                            SizedBox(
+                              height: 64,
+                              child: Row(
                                 children: [
-                                  Text(t.title,
-                                      style: AppTextStyles.bodyLarge),
-                                  const SizedBox(height: 2),
-                                  Text(t.scheduleLabel,
-                                      style: AppTextStyles.caption.copyWith(
-                                          color: AppColors.textMuted)),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(t.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTextStyles.bodyMedium
+                                                .copyWith(
+                                                    fontWeight:
+                                                        FontWeight.w600)),
+                                        const SizedBox(height: 2),
+                                        Text(t.scheduleLabel,
+                                            style: AppTextStyles.bodySmall),
+                                      ],
+                                    ),
+                                  ),
+                                  _QuietLink(
+                                      label: 'Skip', onTap: () => onSkip(t)),
+                                  _RowButton(
+                                      label: 'Add',
+                                      primary: true,
+                                      onTap: () => onAccept(t)),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            TextButton(
-                              onPressed: () => onSkip(t),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 6),
-                                minimumSize: Size.zero,
-                                tapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: Text('Skip',
-                                  style: AppTextStyles.labelMedium.copyWith(
-                                      color: AppColors.textMuted)),
-                            ),
-                            const SizedBox(width: 4),
-                            ElevatedButton(
-                              onPressed: () => onAccept(t),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.accent,
-                                foregroundColor: AppColors.background,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 8),
-                                minimumSize: Size.zero,
-                                tapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                              child: Text('Add',
-                                  style: AppTextStyles.labelMedium.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600)),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                        ],
+                      ),
+                    ],
                   ),
           ),
         ],

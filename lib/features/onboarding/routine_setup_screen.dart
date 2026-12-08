@@ -104,7 +104,7 @@ class _RoutineSetupScreenState extends ConsumerState<RoutineSetupScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -199,7 +199,7 @@ class _RoutineSetupScreenState extends ConsumerState<RoutineSetupScreen> {
                         horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       color: AppColors.background,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: routine.startTime != null
                             ? AppColors.accent
@@ -254,7 +254,7 @@ class _RoutineSetupScreenState extends ConsumerState<RoutineSetupScreen> {
                         horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       color: AppColors.background,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: routine.endTime != null
                             ? AppColors.accent

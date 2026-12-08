@@ -8,6 +8,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/app_components.dart';
 
 /// Shown once on the first open after a daily reset: a calm summary of
 /// yesterday (or of the time away), carried-over tasks with what to do with
@@ -81,41 +82,55 @@ class CheckinScreen extends ConsumerWidget {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+                padding: const EdgeInsets.fromLTRB(20, 48, 20, 24),
                 children: [
-                  Text(title, style: AppTextStyles.headingLarge),
-                  const SizedBox(height: 6),
+                  Text(title, style: AppTextStyles.displayMedium),
+                  const SizedBox(height: 4),
                   Text(subtitle,
                       style: AppTextStyles.bodyMedium
                           .copyWith(color: AppColors.textSecondary)),
 
                   _SectionLabel(summaryLabel),
-                  for (final (label, value) in summary)
-                    _ValueRow(label: label, value: value),
+                  GroupCard(
+                    tone: GroupTone.raised,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    children: [
+                      for (final (label, value) in summary)
+                        _ValueRow(label: label, value: value),
+                    ],
+                  ),
 
                   if (carried.isNotEmpty) ...[
                     const _SectionLabel('Carried over'),
-                    for (final t in carried) _CarriedRow(task: t),
+                    GroupCard(
+                      padding: const EdgeInsets.only(left: 18, right: 4),
+                      children: [for (final t in carried) _CarriedRow(task: t)],
+                    ),
                   ],
 
                   if (recovery.isNotEmpty) ...[
-                    const _SectionLabel('Recovery'),
-                    for (final r in recovery)
-                      _InfoRow(
-                        title: r.title,
-                        detail: [
-                          if (_titleOf(tasks, r.sourceTaskId) case final src?)
-                            'For “$src”',
-                          'on Today',
-                        ].join(' · '),
-                        trailing: '+${r.points}',
-                      ),
+                    const _SectionLabel('Recovery · waiting on Today'),
+                    GroupCard(
+                      tone: GroupTone.violet,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      children: [
+                        for (final r in recovery)
+                          _InfoRow(
+                            title: r.title,
+                            detail: switch (_titleOf(tasks, r.sourceTaskId)) {
+                              final src? => 'For “$src”',
+                              null => 'Waiting on Today',
+                            },
+                            trailing: '+${r.points}',
+                          ),
+                      ],
+                    ),
                   ],
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               child: AppButton(
                 label: 'Go to today',
                 fullWidth: true,
@@ -156,26 +171,10 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 32, bottom: 4),
+      padding: const EdgeInsets.only(top: 28, bottom: 10),
       child: Text(text,
           style: AppTextStyles.labelMedium
               .copyWith(color: AppColors.textSecondary)),
-    );
-  }
-}
-
-class _Divided extends StatelessWidget {
-  final Widget child;
-
-  const _Divided({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
-      child: child,
     );
   }
 }
@@ -188,17 +187,18 @@ class _ValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Divided(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Row(
-          children: [
-            Expanded(child: Text(label, style: AppTextStyles.bodyLarge)),
-            Text(value,
-                style: AppTextStyles.bodyLarge
+    return SizedBox(
+      height: 54,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label,
+                style: AppTextStyles.bodyMedium
                     .copyWith(color: AppColors.textSecondary)),
-          ],
-        ),
+          ),
+          Text(value,
+              style: AppTextStyles.headingSmall.copyWith(fontSize: 16)),
+        ],
       ),
     );
   }
@@ -217,29 +217,25 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Divided(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppTextStyles.bodyLarge),
-                  const SizedBox(height: 2),
-                  Text(detail,
-                      style: AppTextStyles.bodySmall
-                          .copyWith(color: AppColors.textSecondary)),
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: AppTextStyles.bodyLarge
+                        .copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 3),
+                Text(detail, style: AppTextStyles.bodySmall),
+              ],
             ),
-            const SizedBox(width: 12),
-            Text(trailing,
-                style: AppTextStyles.bodyMedium
-                    .copyWith(color: AppColors.textSecondary)),
-          ],
-        ),
+          ),
+          const SizedBox(width: 12),
+          AppTag(trailing, tone: TagTone.violet, pill: true),
+        ],
       ),
     );
   }
@@ -254,41 +250,51 @@ class _CarriedRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final days = (task.carriedDays ?? 1).clamp(1, 3);
-    return _Divided(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(task.title, style: AppTextStyles.bodyLarge),
-                  const SizedBox(height: 2),
-                  Text('Day $days of 3',
-                      style: AppTextStyles.bodySmall
-                          .copyWith(color: AppColors.textSecondary)),
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(task.title,
+                    style: AppTextStyles.bodyLarge
+                        .copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 3),
+                Text('Day $days of 3',
+                    style: AppTextStyles.bodySmall.copyWith(
+                        color: days >= 2
+                            ? AppColors.warning
+                            : AppColors.textSecondary)),
+              ],
             ),
-            TextButton(
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 38,
+            child: OutlinedButton(
               onPressed: () => _addToToday(context, ref),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.accent,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.accentWash,
+                side: const BorderSide(color: AppColors.accentBorder),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.control)),
               ),
               child: Text('Add to today',
-                  style: AppTextStyles.bodyMedium
-                      .copyWith(color: AppColors.accent)),
+                  style: AppTextStyles.labelLarge.copyWith(
+                      color: AppColors.accentSoftText,
+                      fontWeight: FontWeight.w700)),
             ),
-            IconButton(
-              tooltip: 'More options',
-              onPressed: () => _showOptions(context, ref),
-              icon: const Icon(Icons.more_vert_rounded,
-                  size: 20, color: AppColors.textSecondary),
-            ),
-          ],
-        ),
+          ),
+          IconButton(
+            tooltip: 'More options',
+            onPressed: () => _showOptions(context, ref),
+            icon: const Icon(Icons.more_vert_rounded,
+                size: 20, color: AppColors.textSecondary),
+          ),
+        ],
       ),
     );
   }
@@ -300,8 +306,7 @@ class _CarriedRow extends ConsumerWidget {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        backgroundColor: AppColors.surface,
-        content: Text(text, style: AppTextStyles.bodyMedium),
+        content: Text(text),
         action: action,
       ));
   }

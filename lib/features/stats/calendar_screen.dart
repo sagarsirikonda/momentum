@@ -8,6 +8,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
 import 'day_details.dart';
 import 'score_colors.dart';
+import '../../shared/widgets/app_card.dart';
 
 /// Month view where each day is shaded by its score, with the selected day's
 /// tasks and routines shown underneath.
@@ -56,7 +57,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     // Score per day: saved logs, plus today's live score once it's above 0
     // (today's log is only written at the daily reset).
     int? scoreOf(DateTime d) {
-      if (DateUtils.isSameDay(d, today)) return todayScore > 0 ? todayScore : null;
+      if (DateUtils.isSameDay(d, today)) {
+        return todayScore > 0 ? todayScore : null;
+      }
       return logs[_key.format(d)]?.score;
     }
 
@@ -84,7 +87,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(DateFormat('MMMM').format(_month),
-                          style: AppTextStyles.headingLarge),
+                          style: AppTextStyles.displayMedium),
                       const SizedBox(height: 2),
                       Text(
                         _month.year == today.year
@@ -111,56 +114,64 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
             const SizedBox(height: 20),
 
-            // ── Weekdays ───────────────────────────────────────────────
-            Row(
-              children: [
-                for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                  Expanded(
-                    child: Center(
-                      child: Text(d,
-                          style: AppTextStyles.caption
-                              .copyWith(color: AppColors.textSecondary)),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-
-            // ── Day grid ───────────────────────────────────────────────
-            GridView.count(
-              crossAxisCount: 7,
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                for (final d in cells)
-                  d == null
-                      ? const SizedBox.shrink()
-                      : _DayCell(
-                          date: d,
-                          score: scoreOf(d),
-                          isToday: DateUtils.isSameDay(d, today),
-                          isFuture: d.isAfter(today),
-                          isSelected: _selected != null &&
-                              DateUtils.isSameDay(d, _selected),
-                          onTap: () => setState(() => _selected = d),
+            // ── Month card: weekdays, grid, legend ─────────────────────
+            AppCard(
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+                        Expanded(
+                          child: Center(
+                            child: Text(d,
+                                style: AppTextStyles.labelMedium
+                                    .copyWith(color: AppColors.textSecondary)),
+                          ),
                         ),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  // ── Day grid ───────────────────────────────────────────────
+                  GridView.count(
+                    crossAxisCount: 7,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      for (final d in cells)
+                        d == null
+                            ? const SizedBox.shrink()
+                            : _DayCell(
+                                date: d,
+                                score: scoreOf(d),
+                                isToday: DateUtils.isSameDay(d, today),
+                                isFuture: d.isAfter(today),
+                                isSelected: _selected != null &&
+                                    DateUtils.isSameDay(d, _selected),
+                                onTap: () => setState(() => _selected = d),
+                              ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  ScoreHeatLegend(
+                    style: AppTextStyles.caption
+                        .copyWith(color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 14),
-            ScoreHeatLegend(
-              style: AppTextStyles.caption
-                  .copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
             // ── Selected day ───────────────────────────────────────────
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadii.cardLarge),
                 border: Border.all(color: AppColors.border),
               ),
               child: _selected == null
@@ -200,10 +211,8 @@ class _DayCell extends StatelessWidget {
     final label = Text(
       '${date.day}',
       style: AppTextStyles.bodySmall.copyWith(
-        color: isFuture
-            ? AppColors.textMuted
-            : scoreHeatTextColor(score),
-        fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
+        color: isFuture ? AppColors.textDisabled : scoreHeatTextColor(score),
+        fontWeight: isFuture ? FontWeight.w500 : FontWeight.w600,
       ),
     );
 
@@ -217,7 +226,7 @@ class _DayCell extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
               color: isSelected ? AppColors.textPrimary : Colors.transparent,
               width: 1.5,
@@ -229,9 +238,9 @@ class _DayCell extends StatelessWidget {
               color: isFuture
                   ? Colors.transparent
                   : isToday && score == null
-                      ? AppColors.surface
+                      ? scoreHeatColor(null)
                       : scoreHeatColor(score),
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(10),
               border: isToday && !isSelected
                   ? Border.all(color: AppColors.textSecondary)
                   : null,
@@ -260,10 +269,11 @@ class _MonthArrow extends StatelessWidget {
         onTap: onTap,
         radius: 24,
         child: Container(
-          width: 40,
-          height: 40,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
+            color: enabled ? AppColors.surfaceCard : Colors.transparent,
             border: Border.all(color: AppColors.border),
           ),
           child: Icon(

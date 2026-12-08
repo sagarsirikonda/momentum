@@ -60,7 +60,7 @@ class _StepButton extends StatelessWidget {
           height: 40,
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: AppColors.textPrimary, size: 20),
         ),

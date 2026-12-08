@@ -122,7 +122,7 @@ class _NotificationSettingsScreenState
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppColors.error.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                         color: AppColors.error.withValues(alpha: 0.4)),
                   ),
@@ -365,7 +365,7 @@ class _TimeBlock extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: AppColors.surfaceElevated,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.border),
         ),
         child: Column(
@@ -432,7 +432,7 @@ class _RadioTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(

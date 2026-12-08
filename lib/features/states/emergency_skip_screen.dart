@@ -45,7 +45,7 @@ class _EmergencySkipScreenState extends State<EmergencySkipScreen> {
               const SizedBox(height: 32),
               InkWell(
                 onTap: () => setState(() => _understood = !_understood),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -67,7 +67,7 @@ class _EmergencySkipScreenState extends State<EmergencySkipScreen> {
                       ),
                       child: _understood
                           ? const Icon(Icons.check_rounded,
-                              size: 14, color: AppColors.background)
+                              size: 14, color: AppColors.onAccent)
                           : null,
                     ),
                     const SizedBox(width: 12),

@@ -184,4 +184,4 @@ This must be configured in the Google Play Console (and App Store Connect for iO
 
 ## Version
 
-Current version: **2.2.2** (`pubspec.yaml`)
+Current version: **3.0.0** (`pubspec.yaml`)

@@ -29,7 +29,7 @@ class AboutScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Version 2.2.2',
+                'Version 3.0.0',
                 style: AppTextStyles.bodySmall,
                 textAlign: TextAlign.center,
               ),

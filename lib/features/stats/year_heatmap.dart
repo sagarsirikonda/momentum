@@ -8,6 +8,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import 'score_colors.dart';
+import '../../shared/widgets/app_card.dart';
 
 /// GitHub-style grid of one calendar year: one column per week (Mon–Sun),
 /// each day shaded by that day's score. Tap a past day to open its log.
@@ -146,7 +147,7 @@ class _YearHeatmapState extends ConsumerState<YearHeatmap> {
                     height: _cell,
                     decoration: BoxDecoration(
                       color: _colorFor(log, future: future),
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(3),
                       border: DateUtils.isSameDay(date, today)
                           ? Border.all(color: AppColors.textSecondary)
                           : null,
@@ -166,17 +167,18 @@ class _YearHeatmapState extends ConsumerState<YearHeatmap> {
           height: _step,
           child: Text(t,
               style: AppTextStyles.caption
-                  .copyWith(color: AppColors.textMuted, fontSize: 9)),
+                  .copyWith(color: AppColors.textSecondary, fontSize: 9)),
         );
 
     Widget arrow(IconData icon, bool enabled, int delta) => InkWell(
           onTap: enabled ? () => _changeYear(delta) : null,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(AppRadii.control),
           child: Padding(
-            padding: const EdgeInsets.all(4),
+            padding: const EdgeInsets.all(8),
             child: Icon(icon,
-                size: 18,
-                color: enabled ? AppColors.textSecondary : AppColors.textDisabled),
+                size: 20,
+                color:
+                    enabled ? AppColors.textSecondary : AppColors.textDisabled),
           ),
         );
 
@@ -186,76 +188,84 @@ class _YearHeatmapState extends ConsumerState<YearHeatmap> {
         Row(
           children: [
             Expanded(
-              child: Text('Year activity',
-                  style: AppTextStyles.labelMedium
-                      .copyWith(color: AppColors.textMuted)),
+              child: Text('Year activity', style: AppTextStyles.headingMedium),
             ),
             arrow(Icons.chevron_left_rounded, _year > earliestYear, -1),
             Text('$_year',
-                style: AppTextStyles.labelMedium
+                style: AppTextStyles.labelLarge
                     .copyWith(color: AppColors.textSecondary)),
             arrow(Icons.chevron_right_rounded, _year < now.year, 1),
           ],
         ),
-        const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Mon / Wed / Fri labels
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: SizedBox(
-                width: _dayLabelWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    dayLabel('Mon'),
-                    dayLabel(''),
-                    dayLabel('Wed'),
-                    dayLabel(''),
-                    dayLabel('Fri'),
-                    dayLabel(''),
-                    dayLabel(''),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _scroll,
-                scrollDirection: Axis.horizontal,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: weeks * _step,
-                      height: 16,
-                      child: Stack(children: monthLabels),
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: columns,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '$activeDays active days · best run $bestRun',
-                style:
-                    AppTextStyles.caption.copyWith(color: AppColors.textMuted),
+        AppCard(
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Mon / Wed / Fri labels
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: SizedBox(
+                      width: _dayLabelWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          dayLabel('Mon'),
+                          dayLabel(''),
+                          dayLabel('Wed'),
+                          dayLabel(''),
+                          dayLabel('Fri'),
+                          dayLabel(''),
+                          dayLabel(''),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      scrollDirection: Axis.horizontal,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: weeks * _step,
+                            height: 16,
+                            child: Stack(children: monthLabels),
+                          ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: columns,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            ScoreHeatLegend(
-              style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
-            ),
-          ],
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '$activeDays active days · best run $bestRun',
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ),
+                  ScoreHeatLegend(
+                    style: AppTextStyles.caption
+                        .copyWith(color: AppColors.textSecondary, fontSize: 11),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );

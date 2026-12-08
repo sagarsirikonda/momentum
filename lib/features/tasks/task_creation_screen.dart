@@ -268,82 +268,49 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
 
               const SizedBox(height: 24),
 
-              // Add to today toggle
-              _SectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Add to today', style: AppTextStyles.labelLarge),
-                        Switch(
-                          value: _addToday,
-                          onChanged: (v) => setState(() {
-                            _addToday = v;
-                            if (v) _scheduledDate = null;
-                          }),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _addToday
-                          ? 'This task will appear in today\'s list.'
-                          : 'Schedule this task for a future date.',
-                      style: AppTextStyles.caption,
-                    ),
-                    // Date picker row when not adding today
-                    if (!_addToday) ...[
-                      const SizedBox(height: 12),
-                      GestureDetector(
-                        onTap: _pickScheduledDate,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: _scheduledDate != null
-                                  ? AppColors.accent
-                                  : AppColors.border,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.calendar_today_rounded,
-                                size: 16,
-                                color: _scheduledDate != null
-                                    ? AppColors.accent
-                                    : AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _scheduledDate != null
-                                    ? DateFormat('EEE, MMM d')
-                                        .format(_scheduledDate!)
-                                    : 'Select date',
-                                style: AppTextStyles.labelMedium.copyWith(
-                                  color: _scheduledDate != null
-                                      ? AppColors.textPrimary
-                                      : AppColors.textSecondary,
-                                ),
-                              ),
-                              const Spacer(),
-                              const Icon(Icons.chevron_right_rounded,
-                                  size: 18, color: AppColors.textSecondary),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+              // When: today, tomorrow, or a picked date. Same values as the
+              // old "Add to today" switch + date picker.
+              Text('When',
+                  style: AppTextStyles.labelMedium
+                      .copyWith(color: AppColors.textSecondary)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _ChoicePill(
+                    label: 'Today',
+                    selected: _addToday,
+                    onTap: () => setState(() {
+                      _addToday = true;
+                      _scheduledDate = null;
+                    }),
+                  ),
+                  _ChoicePill(
+                    label: 'Tomorrow',
+                    selected: !_addToday && _isTomorrow(_scheduledDate),
+                    onTap: () => setState(() {
+                      final n = DateTime.now();
+                      _addToday = false;
+                      _scheduledDate = DateTime(n.year, n.month, n.day + 1);
+                    }),
+                  ),
+                  _ChoicePill(
+                    icon: Icons.calendar_today_rounded,
+                    label: !_addToday &&
+                            _scheduledDate != null &&
+                            !_isTomorrow(_scheduledDate)
+                        ? DateFormat('EEE, d MMM').format(_scheduledDate!)
+                        : 'Pick date',
+                    selected: !_addToday &&
+                        _scheduledDate != null &&
+                        !_isTomorrow(_scheduledDate),
+                    onTap: _pickScheduledDate,
+                  ),
+                ],
               ).animate().fadeIn(duration: 200.ms, delay: 100.ms),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
 
               // Reminder section
               _SectionCard(
@@ -377,7 +344,7 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
                               horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             color: AppColors.background,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(AppRadii.control),
                             border: Border.all(
                               color: _reminderTime != null
                                   ? AppColors.accent
@@ -514,7 +481,7 @@ class _TaskCreationScreenState extends ConsumerState<TaskCreationScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: AppButton(
-                      label: 'Save task',
+                      label: 'Add task',
                       fullWidth: true,
                       isLoading: _isSaving,
                       onPressed: canSave ? _save : null,
@@ -556,10 +523,10 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(AppRadii.cardLarge),
         border: Border.all(color: AppColors.border),
       ),
       child: child,
@@ -582,27 +549,28 @@ class _EffortChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.accent.withValues(alpha: 0.15)
-              : AppColors.surface,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-            color: selected ? AppColors.accent : AppColors.border,
-            width: selected ? 1.5 : 1.0,
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeInOut,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.accentWash : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.control),
+            border: Border.all(
+              color: selected ? AppColors.accentBorder : AppColors.border,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.labelMedium.copyWith(
-            color: selected ? AppColors.accent : AppColors.textSecondary,
+          child: Text(
+            label,
+            style: AppTextStyles.labelLarge.copyWith(
+              color: selected
+                  ? AppColors.accentSoftText
+                  : AppColors.textSecondary,
+            ),
           ),
         ),
       ),
@@ -633,9 +601,9 @@ class _RepeatChip extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: selected
-              ? AppColors.accent.withValues(alpha: 0.15)
+              ? AppColors.accentWash
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(AppRadii.control),
           border: Border.all(
             color: selected ? AppColors.accent : AppColors.border,
             width: selected ? 1.5 : 1.0,
@@ -644,7 +612,7 @@ class _RepeatChip extends StatelessWidget {
         child: Text(
           label,
           style: AppTextStyles.labelSmall.copyWith(
-            color: selected ? AppColors.accent : AppColors.textSecondary,
+            color: selected ? AppColors.accentSoftText : AppColors.textSecondary,
           ),
         ),
       ),
@@ -679,11 +647,11 @@ class _WeekdayPicker extends StatelessWidget {
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            width: 36,
-            height: 36,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: isSelected ? AppColors.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(19),
               border: Border.all(
                 color: isSelected ? AppColors.accent : AppColors.border,
               ),
@@ -693,7 +661,7 @@ class _WeekdayPicker extends StatelessWidget {
                 _labels[i],
                 style: AppTextStyles.labelSmall.copyWith(
                   color: isSelected
-                      ? AppColors.background
+                      ? AppColors.onAccent
                       : AppColors.textSecondary,
                   fontSize: 11,
                 ),
@@ -732,4 +700,61 @@ Widget _timePickerTheme(BuildContext context, Widget? child) {
     ),
     child: child!,
   );
+}
+
+// ── When pills ────────────────────────────────────────────────────────────────
+
+bool _isTomorrow(DateTime? d) {
+  if (d == null) return false;
+  final n = DateTime.now();
+  return DateUtils.isSameDay(d, DateTime(n.year, n.month, n.day + 1));
+}
+
+class _ChoicePill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  const _ChoicePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.accentSoftText : AppColors.textSecondary;
+    return Material(
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: selected ? AppColors.accentWash : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          border: Border.all(
+              color: selected ? AppColors.accentBorder : AppColors.border),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 15, color: fg),
+                  const SizedBox(width: 7),
+                ],
+                Text(label,
+                    style: AppTextStyles.labelLarge.copyWith(color: fg)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
