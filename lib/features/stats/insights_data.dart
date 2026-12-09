@@ -25,14 +25,16 @@ class InsightsData {
   final int longestRun;
   final String reviewSentence;
 
-  // Trend: 7-day rolling average per day (inactive days count as 0)
+  // Trend: one point per day, averaged over [trendWindow] days
+  // (1 = daily score). Inactive days count as 0.
   final List<double> trend;
   final List<double> prevTrend;
+  final int trendWindow;
 
   // Rhythm
   final List<double?> weekdayAvg; // Mon..Sun, null = no data
-  final List<int> completionBuckets; // see [completionBucketLabels]
-  final String? rhythmSentence;
+  final List<SweetSpotBucket> sweetSpot; // 1–2, 3, 4, 5+ tasks planned
+  final String? sweetSpotSentence;
 
   // Effort: tasks planned in the period whose effort is still known
   final Map<TaskEffort, ({int total, int done})> effort;
@@ -64,9 +66,10 @@ class InsightsData {
     required this.reviewSentence,
     required this.trend,
     required this.prevTrend,
+    required this.trendWindow,
     required this.weekdayAvg,
-    required this.completionBuckets,
-    required this.rhythmSentence,
+    required this.sweetSpot,
+    required this.sweetSpotSentence,
     required this.effort,
     required this.plannedTasks,
     required this.doneOnDay,
@@ -84,29 +87,25 @@ class InsightsData {
 
   bool get isEmpty => activeDays == 0;
 
-  static const completionBucketLabels = [
-    'Before 9 AM',
-    '9 AM – 12',
-    '12 – 4 PM',
-    '4 – 8 PM',
-    'After 8 PM',
+  static const sweetSpotLabels = [
+    '1–2 tasks',
+    '3 tasks',
+    '4 tasks',
+    '5+ tasks'
+  ];
+  static const _sweetSpotPhrases = [
+    '1–2 tasks',
+    '3 tasks',
+    '4 tasks',
+    '5 or more'
   ];
 
-  static const _bucketPhrases = [
-    'before 9 in the morning',
-    'between 9 AM and noon',
-    'between noon and 4 PM',
-    'between 4 and 8 PM',
-    'after 8 in the evening',
-  ];
+  static int _sweetBucketFor(int planned) =>
+      planned <= 2 ? 0 : (planned >= 5 ? 3 : planned - 2);
 
-  static int _bucketFor(int hour) {
-    if (hour >= 5 && hour < 9) return 0;
-    if (hour >= 9 && hour < 12) return 1;
-    if (hour >= 12 && hour < 16) return 2;
-    if (hour >= 16 && hour < 20) return 3;
-    return 4;
-  }
+  /// Days averaged per trend point: daily for a week, a 30-day average for
+  /// a year, a 7-day average otherwise.
+  static int trendWindowFor(int days) => days <= 7 ? 1 : (days >= 365 ? 30 : 7);
 
   static final _key = DateFormat('yyyy-MM-dd');
 
@@ -154,28 +153,21 @@ class InsightsData {
       if (run > longestRun) longestRun = run;
     }
 
-    final change = (avg != null && prevAvg != null) ? avg - prevAvg : null;
-    final lead = change == null
-        ? 'Here is how the last $days days went.'
-        : change >= 5
-            ? 'A stronger stretch than the one before.'
-            : change <= -5
-                ? 'A quieter stretch than the one before.'
-                : 'A steady stretch.';
     final review = activeDays == 0
         ? 'No active days in this period yet.'
-        : '$lead You showed up $activeDays of $days days'
-            '${avg != null ? ' and averaged $avg' : ''}.';
+        : 'You showed up $activeDays of $days days'
+            '${avg != null ? ' and averaged $avg ${avg == 1 ? 'point' : 'points'}' : ''}.';
 
-    // ── Trend (7-day rolling, inactive = 0) ─────────────────────────────────
+    // ── Trend (rolling average, inactive = 0) ───────────────────────────────
+    final window = trendWindowFor(days);
     List<double> rolling(DateTime from) => [
           for (var i = 0; i < days; i++)
             () {
               var sum = 0;
-              for (var j = 0; j < 7; j++) {
+              for (var j = 0; j < window; j++) {
                 sum += logOn(_add(from, i - j))?.score ?? 0;
               }
-              return sum / 7;
+              return sum / window;
             }(),
         ];
     final trend = rolling(start);
@@ -194,23 +186,40 @@ class InsightsData {
         wdCount[i] == 0 ? null : wdSum[i] / wdCount[i],
     ];
 
-    final buckets = List<int>.filled(5, 0);
-    for (final t in tasks) {
-      final c = t.completedAt;
-      if (c == null || t.status != TaskStatus.completed) continue;
-      final day = _d(c);
-      if (day.isBefore(start) || day.isAfter(end)) continue;
-      buckets[_bucketFor(c.hour)]++;
+    // Sweet spot: finish rate by how many tasks were planned that day.
+    final sDays = List<int>.filled(4, 0),
+        sPlanned = List<int>.filled(4, 0),
+        sDone = List<int>.filled(4, 0);
+    for (final l in periodLogs) {
+      final n = l.tasks.length;
+      if (n == 0) continue;
+      final b = _sweetBucketFor(n);
+      sDays[b]++;
+      sPlanned[b] += n;
+      sDone[b] += l.tasks.where((t) => t.completed).length;
     }
-    final totalDone = buckets.fold(0, (a, b) => a + b);
-    String? rhythm;
-    if (totalDone >= 5) {
-      var top = 0;
-      for (var i = 1; i < 5; i++) {
-        if (buckets[i] > buckets[top]) top = i;
+    final sweetSpot = [
+      for (var i = 0; i < 4; i++)
+        SweetSpotBucket(days: sDays[i], planned: sPlanned[i], done: sDone[i]),
+    ];
+    String? sweetSentence;
+    // Only buckets seen on at least 2 days are trusted for the sentence.
+    final trusted = [
+      for (var i = 0; i < 4; i++)
+        if (sweetSpot[i].days >= 2) i,
+    ];
+    if (trusted.length >= 2) {
+      var best = trusted.first, worst = trusted.first;
+      for (final i in trusted) {
+        if (sweetSpot[i].rate! > sweetSpot[best].rate!) best = i;
+        if (sweetSpot[i].rate! < sweetSpot[worst].rate!) worst = i;
       }
-      rhythm = 'You get the most done ${_bucketPhrases[top]}. '
-          'Set reminders for harder tasks in that window.';
+      final bestPct = (sweetSpot[best].rate! * 100).round();
+      final worstPct = (sweetSpot[worst].rate! * 100).round();
+      sweetSentence = bestPct - worstPct >= 10
+          ? 'When you plan ${_sweetSpotPhrases[best]} you finish $bestPct% of them. '
+              'At ${_sweetSpotPhrases[worst]}, it ${worst > best ? 'drops' : 'falls'} to $worstPct%.'
+          : 'You finish about the same share however many tasks you plan.';
     }
 
     // ── Effort & follow-through (from the planned tasks in each day's log) ──
@@ -373,9 +382,10 @@ class InsightsData {
       reviewSentence: review,
       trend: trend,
       prevTrend: prevTrend,
+      trendWindow: window,
       weekdayAvg: weekdayAvg,
-      completionBuckets: buckets,
-      rhythmSentence: rhythm,
+      sweetSpot: sweetSpot,
+      sweetSpotSentence: sweetSentence,
       effort: effortTotals,
       plannedTasks: planned,
       doneOnDay: doneOnDay,
@@ -400,6 +410,21 @@ class InsightsData {
       ),
     );
   }
+}
+
+@immutable
+class SweetSpotBucket {
+  final int days;
+  final int planned;
+  final int done;
+
+  const SweetSpotBucket({
+    required this.days,
+    required this.planned,
+    required this.done,
+  });
+
+  double? get rate => planned == 0 ? null : done / planned;
 }
 
 @immutable
