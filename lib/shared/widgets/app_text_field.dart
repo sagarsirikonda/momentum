@@ -13,6 +13,7 @@ class AppTextField extends StatelessWidget {
   final bool autofocus;
   final bool readOnly;
   final String? initialValue;
+  final TextCapitalization? textCapitalization;
 
   const AppTextField({
     super.key,
@@ -26,6 +27,7 @@ class AppTextField extends StatelessWidget {
     this.autofocus = false,
     this.readOnly = false,
     this.initialValue,
+    this.textCapitalization,
   });
 
   @override
@@ -34,9 +36,10 @@ class AppTextField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label != null) ...[
-          Text(label!, style: AppTextStyles.labelMedium.copyWith(
-            color: AppColors.textSecondary,
-          )),
+          Text(label!,
+              style: AppTextStyles.labelMedium.copyWith(
+                color: AppColors.textSecondary,
+              )),
           const SizedBox(height: 8),
         ],
         TextFormField(
@@ -44,6 +47,12 @@ class AppTextField extends StatelessWidget {
           initialValue: controller == null ? initialValue : null,
           onChanged: onChanged,
           keyboardType: keyboardType,
+          // First letter capitalised everywhere, except emails, links, etc.
+          textCapitalization: textCapitalization ??
+              (keyboardType == TextInputType.text ||
+                      keyboardType == TextInputType.multiline
+                  ? TextCapitalization.sentences
+                  : TextCapitalization.none),
           maxLines: maxLines,
           autofocus: autofocus,
           readOnly: readOnly,
@@ -80,9 +89,10 @@ class AppDropdownField<T> extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label != null) ...[
-          Text(label!, style: AppTextStyles.labelMedium.copyWith(
-            color: AppColors.textSecondary,
-          )),
+          Text(label!,
+              style: AppTextStyles.labelMedium.copyWith(
+                color: AppColors.textSecondary,
+              )),
           const SizedBox(height: 8),
         ],
         DropdownButtonFormField<T>(
@@ -95,8 +105,8 @@ class AppDropdownField<T> extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down_rounded,
               color: AppColors.textSecondary, size: 20),
           decoration: InputDecoration(
-            contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16, vertical: 14),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: AppColors.border),

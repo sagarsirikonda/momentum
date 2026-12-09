@@ -89,8 +89,8 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   Future<void> _checkReset() async {
     if (_resetChecked) return;
 
-    final uid = ref.read(currentUserProvider).value?.uid
-        ?? FirebaseAuth.instance.currentUser?.uid;
+    final uid = ref.read(currentUserProvider).value?.uid ??
+        FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || uid.isEmpty) return;
 
     // Only mark as done once we have a valid uid, so a null-uid early return
@@ -151,7 +151,9 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
       // user with nothing to look back on.
       final hasHistory = ref.read(dailyLogsProvider).isNotEmpty;
       if (hadPending &&
-          (hasHistory || carriedTasks.isNotEmpty || activeRecovery.isNotEmpty) &&
+          (hasHistory ||
+              carriedTasks.isNotEmpty ||
+              activeRecovery.isNotEmpty) &&
           mounted) {
         final last = lastVisit == null
             ? ''
@@ -204,8 +206,9 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
     if (hasDuplicateTodayTask(ref.read(todayTasksProvider), template.title)) {
       await HiveService.instance
           .saveSuggestionDecision(today, template.id, 'accepted');
-      ref.read(todaySuggestionStateProvider.notifier).update(
-          (s) => {...s, template.id: 'accepted'});
+      ref
+          .read(todaySuggestionStateProvider.notifier)
+          .update((s) => {...s, template.id: 'accepted'});
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -244,8 +247,9 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
 
     await HiveService.instance
         .saveSuggestionDecision(today, template.id, 'accepted');
-    ref.read(todaySuggestionStateProvider.notifier).update(
-        (s) => {...s, template.id: 'accepted'});
+    ref
+        .read(todaySuggestionStateProvider.notifier)
+        .update((s) => {...s, template.id: 'accepted'});
 
     final updated = template.copyWith(consecutiveSkips: 0);
     await ref.read(repeatTemplatesProvider.notifier).updateTemplate(updated);
@@ -257,8 +261,9 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
 
     await HiveService.instance
         .saveSuggestionDecision(today, template.id, 'skipped');
-    ref.read(todaySuggestionStateProvider.notifier).update(
-        (s) => {...s, template.id: 'skipped'});
+    ref
+        .read(todaySuggestionStateProvider.notifier)
+        .update((s) => {...s, template.id: 'skipped'});
 
     final updated = template.copyWith(consecutiveSkips: newSkips);
     await ref.read(repeatTemplatesProvider.notifier).updateTemplate(updated);
@@ -280,15 +285,15 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
         title: Text('Pause suggestions?', style: AppTextStyles.headingSmall),
         content: Text(
           '"${template.title}" has been skipped 5 times in a row. Pause its suggestions?',
-          style: AppTextStyles.bodyMedium
-              .copyWith(color: AppColors.textSecondary),
+          style:
+              AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
             child: Text('Keep suggesting',
-                style:
-                    AppTextStyles.labelLarge.copyWith(color: AppColors.textSecondary)),
+                style: AppTextStyles.labelLarge
+                    .copyWith(color: AppColors.textSecondary)),
           ),
           TextButton(
             onPressed: () async {
@@ -410,9 +415,8 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
           _Section(
             header: SectionHeader(
               title: 'Recovery',
-              detail: recoveryTasks.isEmpty
-                  ? 'all done'
-                  : 'keeps your streak safe',
+              detail:
+                  recoveryTasks.isEmpty ? 'all done' : 'keeps your streak safe',
             ),
             child: GroupCard(
               tone: GroupTone.violet,
@@ -636,8 +640,7 @@ class _TodayHeader extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Expanded(
-                child: Text('Today', style: AppTextStyles.displayMedium)),
+            Expanded(child: Text('Today', style: AppTextStyles.displayMedium)),
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
@@ -723,7 +726,9 @@ class _ScoreCard extends StatelessWidget {
                             size: 16, color: AppColors.streak),
                         const SizedBox(width: 6),
                         Text(
-                          streakDays == 1 ? '1-day streak' : '$streakDays-day streak',
+                          streakDays == 1
+                              ? '1-day streak'
+                              : '$streakDays-day streak',
                           style: AppTextStyles.bodySmall
                               .copyWith(color: AppColors.textPrimary),
                         ),
@@ -769,11 +774,27 @@ class _SuggestionsGroup extends StatelessWidget {
             height: 36,
             child: GroupLabel(
               'Suggested for today · ${suggestions.length}',
-              trailing: AnimatedRotation(
-                turns: expanded ? 0.5 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: const Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 20, color: AppColors.textSecondary),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: () => context.push('/settings/repeat-templates'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text('Manage',
+                        style: AppTextStyles.labelMedium
+                            .copyWith(color: AppColors.accentSoftText)),
+                  ),
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 20, color: AppColors.textSecondary),
+                  ),
+                ],
               ),
             ),
           ),
@@ -798,13 +819,16 @@ class _SuggestionsGroup extends StatelessWidget {
                                 style: AppTextStyles.bodyMedium
                                     .copyWith(fontWeight: FontWeight.w600)),
                             const SizedBox(height: 2),
-                            Text(t.scheduleLabel, style: AppTextStyles.bodySmall),
+                            Text(t.scheduleLabel,
+                                style: AppTextStyles.bodySmall),
                           ],
                         ),
                       ),
                       _QuietLink(label: 'Skip', onTap: () => onSkip(t)),
                       _RowButton(
-                          label: 'Add', primary: true, onTap: () => onAccept(t)),
+                          label: 'Add',
+                          primary: true,
+                          onTap: () => onAccept(t)),
                     ],
                   ),
                 ),
@@ -991,7 +1015,9 @@ class _RecoveryTaskRow extends ConsumerWidget {
     return InkWell(
       onTap: () {
         final notifier = ref.read(recoveryTasksProvider.notifier);
-        done ? notifier.uncompleteTask(task.id) : notifier.completeTask(task.id);
+        done
+            ? notifier.uncompleteTask(task.id)
+            : notifier.completeTask(task.id);
       },
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 68),
@@ -1015,7 +1041,8 @@ class _RecoveryTaskRow extends ConsumerWidget {
                       task.title,
                       style: AppTextStyles.bodyLarge.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: done ? AppColors.textMuted : AppColors.textPrimary,
+                        color:
+                            done ? AppColors.textMuted : AppColors.textPrimary,
                         decoration: done ? TextDecoration.lineThrough : null,
                         decorationColor: AppColors.textMuted,
                       ),
@@ -1074,7 +1101,8 @@ class _UpcomingGroup extends StatelessWidget {
         ),
         if (expanded) ...[
           const SizedBox(height: 8),
-          GroupCard(children: [for (final t in tasks) _UpcomingTaskRow(task: t)]),
+          GroupCard(
+              children: [for (final t in tasks) _UpcomingTaskRow(task: t)]),
         ],
       ],
     );
@@ -1209,8 +1237,7 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
     final isExpanded = expandedId == widget.routine.id;
     final todayLogs = _todayLogs();
     final isLoggedToday = todayLogs.isNotEmpty;
-    final totalMinsToday =
-        todayLogs.fold(0, (sum, l) => sum + l.minutesLogged);
+    final totalMinsToday = todayLogs.fold(0, (sum, l) => sum + l.minutesLogged);
     final planned = widget.routine.totalMinutes;
     final meta = [
       widget.routine.durationLabel,
@@ -1251,8 +1278,8 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(widget.routine.name,
-                                    style: AppTextStyles.bodyLarge.copyWith(
-                                        fontWeight: FontWeight.w600)),
+                                    style: AppTextStyles.bodyLarge
+                                        .copyWith(fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 3),
                                 Text(meta, style: AppTextStyles.bodySmall),
                               ],
@@ -1339,9 +1366,8 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                     onCancel: todayLogs.isNotEmpty
                         ? () => setState(() => _showLogForm = false)
                         : () {
-                            ref
-                                .read(expandedRoutineIdProvider.notifier)
-                                .state = null;
+                            ref.read(expandedRoutineIdProvider.notifier).state =
+                                null;
                             setState(() => _showLogForm = false);
                           },
                   )
@@ -1350,9 +1376,7 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
                     formatMins: _formatMins,
                     onLogAgain: () => setState(() => _showLogForm = true),
                     onCancel: () {
-                      ref
-                          .read(expandedRoutineIdProvider.notifier)
-                          .state = null;
+                      ref.read(expandedRoutineIdProvider.notifier).state = null;
                       setState(() => _showLogForm = false);
                     },
                     onDeleteLog: (index) {
@@ -1692,8 +1716,7 @@ class _SuggestionsSheet extends ConsumerWidget {
                       style: AppTextStyles.headingMedium),
                 ),
                 _QuietLink(
-                    label: 'Dismiss',
-                    onTap: () => Navigator.of(context).pop()),
+                    label: 'Dismiss', onTap: () => Navigator.of(context).pop()),
               ],
             ),
           ),
