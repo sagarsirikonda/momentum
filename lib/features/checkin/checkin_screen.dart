@@ -134,7 +134,10 @@ class CheckinScreen extends ConsumerWidget {
               child: AppButton(
                 label: 'Go to today',
                 fullWidth: true,
-                onPressed: () => context.go('/home'),
+                // Close back to Today (it was opened from there); fall back to
+                // a fresh Today if the check-in was reached some other way.
+                onPressed: () =>
+                    context.canPop() ? context.pop() : context.go('/home'),
               ),
             ),
           ],

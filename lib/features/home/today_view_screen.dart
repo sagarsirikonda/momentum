@@ -156,7 +156,9 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
         final last = lastVisit == null
             ? ''
             : '&last=${DateFormat('yyyy-MM-dd').format(lastVisit)}';
-        context.push(
+        // Wait for the check-in to close, so anything after it (suggestions
+        // sheet, a widget or notification tap) opens on Today, not under it.
+        await context.push(
             '/checkin?days=${LastVisitService.daysSince(lastVisit)}$last');
       }
 
@@ -168,9 +170,16 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
         if (mounted) context.push('/tasks/$pendingTaskId');
       }
 
-      // Show suggestion bottom sheet if there are pending suggestions for today
+      // Suggestions sheet: at most once per day, on the first open (it used to
+      // pop up on every fresh start). They stay in the "Suggested for today"
+      // section on Today the rest of the day.
+      const sheetDayKey = 'suggestions_sheet_day';
+      final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
       final suggestions = ref.read(pendingSuggestionsProvider);
-      if (suggestions.isNotEmpty && mounted) {
+      if (suggestions.isNotEmpty &&
+          prefs.getString(sheetDayKey) != todayKey &&
+          mounted) {
+        await prefs.setString(sheetDayKey, todayKey);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _showSuggestionsSheet();
         });
@@ -760,8 +769,6 @@ class _SuggestionsGroup extends StatelessWidget {
             height: 36,
             child: GroupLabel(
               'Suggested for today · ${suggestions.length}',
-              leading: const Icon(Icons.auto_awesome_outlined,
-                  size: 16, color: AppColors.violet),
               trailing: AnimatedRotation(
                 turns: expanded ? 0.5 : 0,
                 duration: const Duration(milliseconds: 200),

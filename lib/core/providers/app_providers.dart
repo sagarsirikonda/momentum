@@ -257,13 +257,27 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
   Future<void> bringToToday(String id) async {
     final task = state.firstWhere((t) => t.id == id,
         orElse: () => throw StateError('Task $id not found'));
-    await updateTask(task.copyWith(
+    // Keep the reminder's time of day, on today. Only a time that has already
+    // passed is dropped (it used to be cancelled unconditionally).
+    final now = DateTime.now();
+    final old = task.reminderAt;
+    final reminder = old == null
+        ? null
+        : DateTime(now.year, now.month, now.day, old.hour, old.minute);
+    final updated = task.copyWith(
       status: TaskStatus.pending,
       addedToday: true,
       clearCarriedDays: true,
       clearScheduledDate: true,
-    ));
-    NotificationService.instance.cancelTaskReminder(id);
+      reminderAt: reminder,
+      clearReminderAt: reminder == null,
+    );
+    await updateTask(updated);
+    await NotificationService.instance.cancelTaskReminder(id);
+    if (reminder != null && reminder.isAfter(now)) {
+      await NotificationService.instance.scheduleTaskReminder(
+          updated, HiveService.instance.getSettings() ?? const UserSettings());
+    }
   }
 }
 

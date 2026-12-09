@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
-/// Type scale: Manrope for titles and numbers, DM Sans for everything else.
+/// Type scale: DM Sans throughout. Headings differ by weight, size and tight
+/// tracking, not by family. Only the wordmark ([appTitle]) uses Spectral.
 ///
 /// The style names are unchanged from the Spectral era, so every screen picks
 /// up the new fonts without edits.
 class AppTextStyles {
   AppTextStyles._();
 
-  static TextStyle get _heading => GoogleFonts.manrope(
+  static TextStyle get _heading => GoogleFonts.dmSans(
         color: AppColors.textPrimary,
         height: 1.2,
       );
@@ -19,17 +20,17 @@ class AppTextStyles {
         height: 1.4,
       );
 
-  // ── Display & headings (Manrope) ──────────────────────────────────────────
+  // ── Display & headings (DM Sans, bold) ──────────────────────────────────────────
   static TextStyle get displayLarge => _heading.copyWith(
         fontSize: 36,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         letterSpacing: -1.2,
         height: 1.15,
       );
 
   static TextStyle get displayMedium => _heading.copyWith(
         fontSize: 30,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.8,
         height: 1.15,
       );
@@ -37,7 +38,7 @@ class AppTextStyles {
   /// Screen titles ("Today", "Record").
   static TextStyle get headingLarge => _heading.copyWith(
         fontSize: 28,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.7,
       );
 
@@ -95,7 +96,7 @@ class AppTextStyles {
   // ── Special ───────────────────────────────────────────────────────────────
   /// The "M O M E N T U M" wordmark (splash, onboarding, About). Deliberately
   /// kept in the original Spectral serif with wide tracking: it's the brand
-  /// mark, not UI text, so it doesn't follow the Manrope/DM Sans scale.
+  /// mark, not UI text, so it doesn't follow the DM Sans scale.
   static TextStyle get appTitle => GoogleFonts.spectral(
         color: AppColors.textPrimary,
         fontSize: 18,
@@ -106,14 +107,14 @@ class AppTextStyles {
 
   static TextStyle get numericLarge => _heading.copyWith(
         fontSize: 56,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         letterSpacing: -1.5,
         height: 1,
       );
 
   static TextStyle get numericMedium => _heading.copyWith(
         fontSize: 32,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.8,
         height: 1.1,
       );

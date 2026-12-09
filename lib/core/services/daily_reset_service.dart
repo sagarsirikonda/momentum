@@ -215,7 +215,7 @@ class DailyResetService {
       } else {
         final updated = task.copyWith(
           carriedDays: days + 1,
-          reminderAt: task.reminderAt?.add(const Duration(days: 1)),
+          reminderAt: _onNewDay(task.reminderAt, resetDateTime),
         );
         await HiveService.instance.saveTask(updated);
         if (updated.reminderAt != null) {
@@ -230,12 +230,20 @@ class DailyResetService {
         await HiveService.instance
             .saveTask(task.copyWith(addedToday: false));
       } else if (task.status == TaskStatus.pending) {
-        await HiveService.instance.saveTask(task.copyWith(
+        // First carry: the reminder moves to the same time on the new day
+        // (it used to keep yesterday's time, so it never fired again).
+        final carried = task.copyWith(
           status: TaskStatus.carriedOver,
           addedToday: false,
           clearScheduledDate: true,
           carriedDays: 1,
-        ));
+          reminderAt: _onNewDay(task.reminderAt, resetDateTime),
+        );
+        await HiveService.instance.saveTask(carried);
+        if (carried.reminderAt != null) {
+          await NotificationService.instance
+              .scheduleTaskReminder(carried, settings);
+        }
       }
     }
 
@@ -304,6 +312,16 @@ class DailyResetService {
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
+
+  /// A carried task's reminder: the same time of day, on the day this reset
+  /// opens. Anchored to the reset day (not "+1 day" from the old value) so it
+  /// can't fall behind, even when several missed resets are replayed at once.
+  /// Times already past are skipped by scheduleTaskReminder.
+  static DateTime? _onNewDay(DateTime? reminder, DateTime resetDateTime) {
+    if (reminder == null) return null;
+    return DateTime(resetDateTime.year, resetDateTime.month,
+        resetDateTime.day, reminder.hour, reminder.minute);
+  }
 
   DateTime _lastResetTime(DateTime now, UserSettings settings) {
     final todayReset = DateTime(
