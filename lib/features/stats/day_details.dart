@@ -79,7 +79,8 @@ class DayDetails extends ConsumerWidget {
   static bool _isToday(DateTime d) => DateUtils.isSameDay(d, DateTime.now());
 
   _Day? _past(WidgetRef ref) {
-    final log = ref.watch(dailyLogsProvider)[DateFormat('yyyy-MM-dd').format(date)];
+    final log =
+        ref.watch(dailyLogsProvider)[DateFormat('yyyy-MM-dd').format(date)];
     if (log == null) return null;
     return _Day(score: log.score, tasks: log.tasks, routines: log.routines);
   }
@@ -123,7 +124,8 @@ class _Day {
   final List<DailyLogTask> tasks;
   final List<DailyLogRoutine> routines;
 
-  const _Day({required this.score, required this.tasks, required this.routines});
+  const _Day(
+      {required this.score, required this.tasks, required this.routines});
 
   bool get isEmpty => tasks.isEmpty && routines.isEmpty;
 }
@@ -188,12 +190,11 @@ class _RoutineLine extends StatelessWidget {
                 child: Text(routine.name, style: AppTextStyles.bodyMedium),
               ),
               Text(
-                logged
-                    ? _formatMins(routine.totalLoggedMinutes)
-                    : 'Not logged',
+                logged ? _formatMins(routine.totalLoggedMinutes) : 'Not logged',
                 style: AppTextStyles.labelLarge.copyWith(
-                  color:
-                      logged ? AppColors.accentSoftText : AppColors.textSecondary,
+                  color: logged
+                      ? AppColors.accentSoftText
+                      : AppColors.textSecondary,
                 ),
               ),
             ],
@@ -203,8 +204,8 @@ class _RoutineLine extends StatelessWidget {
               'Planned ${_formatMins(routine.plannedMinutes)}',
               if (times.isNotEmpty) times,
             ].join(' · '),
-            style: AppTextStyles.caption
-                .copyWith(color: AppColors.textSecondary),
+            style:
+                AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
           ),
         ],
       ),

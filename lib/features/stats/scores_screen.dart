@@ -145,9 +145,7 @@ class ScoresScreen extends ConsumerWidget {
                         if (i < score.recentDays.length - 1) ...[
                           const SizedBox(height: 12),
                           const Divider(
-                              color: AppColors.border,
-                              height: 1,
-                              thickness: 1),
+                              color: AppColors.border, height: 1, thickness: 1),
                           const SizedBox(height: 12),
                         ],
                       ],
@@ -242,8 +240,7 @@ class _BreakdownRow extends StatelessWidget {
             value: fraction.clamp(0.0, 1.0),
             minHeight: 3,
             backgroundColor: AppColors.border,
-            valueColor:
-                const AlwaysStoppedAnimation<Color>(AppColors.accent),
+            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
           ),
         ),
       ],

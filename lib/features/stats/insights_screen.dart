@@ -76,7 +76,11 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         _ReviewCard(data: data),
         _Section(
           title: 'Momentum trend',
-          detail: '7-day average',
+          detail: switch (data.trendWindow) {
+            1 => 'Daily score',
+            30 => '30-day average',
+            _ => '7-day average',
+          },
           child: _TrendCard(data: data),
         ),
         _Section(title: 'Your rhythm', child: _RhythmCard(data: data)),
@@ -392,8 +396,18 @@ class _TrendCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final f = DateFormat('d MMM');
+    final f = data.days <= 7
+        ? DateFormat('EEE')
+        : data.days >= 365
+            ? DateFormat('MMM')
+            : DateFormat('d MMM');
     final mid = data.start.add(Duration(days: data.days ~/ 2));
+    final (cur, before) = switch (data.days) {
+      <= 7 => ('This week', 'Week before'),
+      <= 31 => ('Last ${data.days} days', '${data.days} days before'),
+      < 365 => ('Last 3 months', '3 months before'),
+      _ => ('Last 12 months', 'Year before'),
+    };
     Widget legend(Widget mark, String label) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -435,11 +449,11 @@ class _TrendCard extends StatelessWidget {
                       decoration: BoxDecoration(
                           color: AppColors.accent,
                           borderRadius: BorderRadius.circular(2))),
-                  'This period'),
+                  cur),
               legend(
                   Container(
                       width: 14, height: 2, color: AppColors.textDisabled),
-                  'Period before'),
+                  before),
             ],
           ),
         ],
@@ -499,6 +513,13 @@ class _TrendPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round,
     );
+    // Few points (a week): mark each day.
+    if (current.length <= 7) {
+      final dot = Paint()..color = AppColors.accent;
+      for (var i = 0; i < current.length; i++) {
+        canvas.drawCircle(_pt(i, current[i], size, current.length), 3.5, dot);
+      }
+    }
   }
 
   @override
@@ -518,11 +539,10 @@ class _RhythmCard extends StatelessWidget {
     final avgs = data.weekdayAvg;
     final best =
         avgs.whereType<double>().fold<double>(0, (a, b) => b > a ? b : a);
-    final totalDone = data.completionBuckets.fold(0, (a, b) => a + b);
-    final topBucket = totalDone == 0
-        ? -1
-        : data.completionBuckets
-            .indexOf(data.completionBuckets.reduce((a, b) => a > b ? a : b));
+    final sweet = data.sweetSpot;
+    final rates = [for (final b in sweet) b.rate];
+    final bestRate =
+        rates.whereType<double>().fold<double>(-1, (a, b) => b > a ? b : a);
 
     Widget heading(String a, String b) => Row(
           children: [
@@ -600,46 +620,62 @@ class _RhythmCard extends StatelessWidget {
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Divider(height: 1),
           ),
-          heading('When you finish tasks', 'share of completions'),
-          const SizedBox(height: 10),
-          for (var i = 0; i < 5; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 78,
-                    child: Text(InsightsData.completionBucketLabels[i],
-                        style: AppTextStyles.caption
-                            .copyWith(color: AppColors.textSecondary)),
-                  ),
-                  Expanded(
-                    child: AppProgressBar(
-                      value: totalDone == 0
-                          ? 0
-                          : data.completionBuckets[i] / totalDone,
-                      height: 8,
+          heading('Your sweet spot', 'tasks finished'),
+          const SizedBox(height: 2),
+          Text('By how many tasks you planned that day',
+              style: AppTextStyles.caption.copyWith(fontSize: 11)),
+          const SizedBox(height: 8),
+          for (var i = 0; i < 4; i++)
+            Builder(builder: (_) {
+              final r = rates[i];
+              final best = r != null && r == bestRate;
+              final style = AppTextStyles.caption.copyWith(
+                color: best ? AppColors.textPrimary : AppColors.textSecondary,
+                fontWeight: best ? FontWeight.w700 : FontWeight.w400,
+              );
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 66,
+                      child:
+                          Text(InsightsData.sweetSpotLabels[i], style: style),
                     ),
-                  ),
-                  SizedBox(
-                    width: 38,
+                    Expanded(
+                      child: AppProgressBar(value: r ?? 0, height: 8),
+                    ),
+                    SizedBox(
+                      width: 38,
+                      child: Text(r == null ? '–' : '${(r * 100).round()}%',
+                          textAlign: TextAlign.right, style: style),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (var i = 0; i < 4; i++)
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: i == 0
+                        ? Alignment.centerLeft
+                        : i == 3
+                            ? Alignment.centerRight
+                            : Alignment.center,
                     child: Text(
-                      totalDone == 0
-                          ? '–'
-                          : '${(data.completionBuckets[i] * 100 / totalDone).round()}%',
-                      textAlign: TextAlign.right,
-                      style: AppTextStyles.caption.copyWith(
-                          color: i == topBucket
-                              ? AppColors.textPrimary
-                              : AppColors.textSecondary),
-                    ),
+                        '${InsightsData.sweetSpotLabels[i]}: ${sweet[i].days}d',
+                        style: AppTextStyles.caption.copyWith(fontSize: 11)),
                   ),
-                ],
-              ),
-            ),
+                ),
+            ],
+          ),
           const SizedBox(height: 10),
-          _Note(data.rhythmSentence ??
-              'Complete a few more tasks to see when you work best.'),
+          _Note(data.sweetSpotSentence ??
+              'Plan tasks on a few more days to find your sweet spot.'),
         ],
       ),
     );
