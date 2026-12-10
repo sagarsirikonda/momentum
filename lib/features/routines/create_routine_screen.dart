@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/models/routine_model.dart';
@@ -62,14 +63,69 @@ class _CreateRoutineScreenState extends ConsumerState<CreateRoutineScreen> {
     if (picked != null) setState(() => _endTime = picked);
   }
 
+  /// Asks whether to continue a deleted routine with the same name.
+  /// true = continue its history, false = start fresh, null = cancelled.
+  Future<bool?> _askContinue(RoutineModel old) {
+    final sessions = old.recentLogs.length;
+    final last = old.recentLogs.isEmpty
+        ? null
+        : old.recentLogs
+            .map((l) => l.date)
+            .reduce((a, b) => a.isAfter(b) ? a : b);
+    final detail = sessions == 0
+        ? 'no sessions logged'
+        : '$sessions ${sessions == 1 ? 'session' : 'sessions'}, '
+            'last on ${DateFormat('d MMM').format(last!)}';
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title:
+            Text('Continue "${old.name}"?', style: AppTextStyles.headingSmall),
+        content: Text(
+          'You had a routine called "${old.name}" ($detail). '
+          'Continue its history, or start fresh as a new routine?',
+          style:
+              AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Start fresh',
+                style: AppTextStyles.labelMedium
+                    .copyWith(color: AppColors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Continue its history',
+                style: AppTextStyles.labelMedium
+                    .copyWith(color: AppColors.accentText)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
 
+    if (activeRoutineNamed(ref.read(routinesProvider), name) != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('"$name" already exists')));
+      return;
+    }
+    final archived = archivedRoutineNamed(name);
+    bool continueHistory = false;
+    if (archived != null) {
+      final choice = await _askContinue(archived);
+      if (choice == null || !mounted) return;
+      continueHistory = choice;
+    }
+
     setState(() => _isSaving = true);
 
     try {
-      final routine = RoutineModel(
+      var routine = RoutineModel(
         id: const Uuid().v4(),
         name: name,
         durationHours: _durationHours,
@@ -84,7 +140,14 @@ class _CreateRoutineScreenState extends ConsumerState<CreateRoutineScreen> {
         activeDays: _activeDays,
       );
 
-      ref.read(routinesProvider.notifier).addRoutine(routine);
+      if (continueHistory) {
+        routine = await ref
+                .read(routinesProvider.notifier)
+                .continueRoutine(archived!.id, routine) ??
+            routine;
+      } else {
+        await ref.read(routinesProvider.notifier).addRoutine(routine);
+      }
 
       try {
         await NotificationService.instance.scheduleRoutineReminder(
@@ -155,8 +218,7 @@ class _CreateRoutineScreenState extends ConsumerState<CreateRoutineScreen> {
                           child: Text('$i h'),
                         ),
                       ),
-                      onChanged: (v) =>
-                          setState(() => _durationHours = v ?? 0),
+                      onChanged: (v) => setState(() => _durationHours = v ?? 0),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -183,8 +245,8 @@ class _CreateRoutineScreenState extends ConsumerState<CreateRoutineScreen> {
 
               // Planned time toggle
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
@@ -193,12 +255,10 @@ class _CreateRoutineScreenState extends ConsumerState<CreateRoutineScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Set a planned time',
-                        style: AppTextStyles.labelLarge),
+                    Text('Set a planned time', style: AppTextStyles.labelLarge),
                     Switch(
                       value: _setPlannedTime,
-                      onChanged: (v) =>
-                          setState(() => _setPlannedTime = v),
+                      onChanged: (v) => setState(() => _setPlannedTime = v),
                     ),
                   ],
                 ),
@@ -242,8 +302,7 @@ class _CreateRoutineScreenState extends ConsumerState<CreateRoutineScreen> {
                                   style: AppTextStyles.labelMedium),
                               const Spacer(),
                               const Icon(Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: AppColors.textSecondary),
+                                  size: 18, color: AppColors.textSecondary),
                             ],
                           ),
                         ),
@@ -275,8 +334,7 @@ class _CreateRoutineScreenState extends ConsumerState<CreateRoutineScreen> {
                                   style: AppTextStyles.labelMedium),
                               const Spacer(),
                               const Icon(Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: AppColors.textSecondary),
+                                  size: 18, color: AppColors.textSecondary),
                             ],
                           ),
                         ),
@@ -308,8 +366,7 @@ class _CreateRoutineScreenState extends ConsumerState<CreateRoutineScreen> {
                 label: 'Save routine',
                 fullWidth: true,
                 isLoading: _isSaving,
-                onPressed:
-                    _nameController.text.trim().isEmpty ? null : _save,
+                onPressed: _nameController.text.trim().isEmpty ? null : _save,
               ).animate().fadeIn(duration: 200.ms, delay: 100.ms),
             ],
           ),
@@ -440,8 +497,7 @@ class _StyledDropdown<T> extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide:
-                  const BorderSide(color: AppColors.accent, width: 1.5),
+              borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
             ),
             filled: true,
             fillColor: AppColors.surface,

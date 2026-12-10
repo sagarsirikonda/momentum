@@ -46,7 +46,8 @@ class RoutineLog {
         date: DateTime.parse(json['date'] as String),
         minutesLogged: json['minutesLogged'] as int,
         actualStart: json['actualStart'] != null
-            ? TimeOfDayModel.fromJson(json['actualStart'] as Map<String, dynamic>)
+            ? TimeOfDayModel.fromJson(
+                json['actualStart'] as Map<String, dynamic>)
             : null,
         actualEnd: json['actualEnd'] != null
             ? TimeOfDayModel.fromJson(json['actualEnd'] as Map<String, dynamic>)
@@ -65,6 +66,10 @@ class RoutineModel {
   final List<RoutineLog> recentLogs;
   final DateTime createdAt;
   final Set<int> activeDays; // 1=Mon..7=Sun
+  /// Set when the user deletes the routine. It is then hidden everywhere
+  /// (Today, score, reminders) but its history is kept, so re-adding a
+  /// routine with the same name can continue it.
+  final DateTime? archivedAt;
 
   const RoutineModel({
     required this.id,
@@ -76,7 +81,10 @@ class RoutineModel {
     this.recentLogs = const [],
     required this.createdAt,
     this.activeDays = const {1, 2, 3, 4, 5, 6, 7},
+    this.archivedAt,
   });
+
+  bool get isArchived => archivedAt != null;
 
   bool isActiveToday() => activeDays.contains(DateTime.now().weekday);
 
@@ -106,6 +114,8 @@ class RoutineModel {
     List<RoutineLog>? recentLogs,
     DateTime? createdAt,
     Set<int>? activeDays,
+    DateTime? archivedAt,
+    bool clearArchivedAt = false,
   }) {
     return RoutineModel(
       id: id ?? this.id,
@@ -117,6 +127,7 @@ class RoutineModel {
       recentLogs: recentLogs ?? this.recentLogs,
       createdAt: createdAt ?? this.createdAt,
       activeDays: activeDays ?? this.activeDays,
+      archivedAt: clearArchivedAt ? null : (archivedAt ?? this.archivedAt),
     );
   }
 
@@ -130,6 +141,7 @@ class RoutineModel {
         'recentLogs': recentLogs.map((l) => l.toJson()).toList(),
         'createdAt': createdAt.toIso8601String(),
         'activeDays': activeDays.toList(),
+        'archivedAt': archivedAt?.toIso8601String(),
       };
 
   factory RoutineModel.fromJson(Map<String, dynamic> json) => RoutineModel(
@@ -152,5 +164,8 @@ class RoutineModel {
         activeDays: json['activeDays'] != null
             ? Set<int>.from((json['activeDays'] as List<dynamic>).cast<int>())
             : const {1, 2, 3, 4, 5, 6, 7},
+        archivedAt: json['archivedAt'] != null
+            ? DateTime.parse(json['archivedAt'] as String)
+            : null,
       );
 }

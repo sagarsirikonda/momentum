@@ -21,7 +21,7 @@ class SyncService {
 
     await Future.wait([
       fs.batchSaveTasks(uid, hive.getTasks()),
-      fs.batchSaveRoutines(uid, hive.getRoutines()),
+      fs.batchSaveRoutines(uid, hive.getRoutines(includeArchived: true)),
       fs.batchSaveLogs(uid, hive.getAllLogs()),
       fs.batchSaveRepeatTemplates(uid, hive.getRepeatTemplates()),
       fs.batchSaveRecoveryTasks(uid, hive.getRecoveryTasks()),

@@ -47,8 +47,7 @@ class FirestoreService {
         'templateId': t.templateId,
       };
 
-  TaskModel _taskFromDoc(
-      QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  TaskModel _taskFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data();
     return TaskModel(
       id: doc.id,
@@ -83,6 +82,8 @@ class FirestoreService {
         'recentLogs': r.recentLogs.map((l) => l.toJson()).toList(),
         'createdAt': Timestamp.fromDate(r.createdAt),
         'activeDays': r.activeDays.toList(),
+        'archivedAt':
+            r.archivedAt != null ? Timestamp.fromDate(r.archivedAt!) : null,
       };
 
   RoutineModel _routineFromDoc(
@@ -94,24 +95,23 @@ class FirestoreService {
       durationHours: d['durationHours'] as int,
       durationMinutes: d['durationMinutes'] as int,
       plannedStart: d['plannedStart'] != null
-          ? TimeOfDayModel.fromJson(
-              d['plannedStart'] as Map<String, dynamic>)
+          ? TimeOfDayModel.fromJson(d['plannedStart'] as Map<String, dynamic>)
           : null,
       plannedEnd: d['plannedEnd'] != null
-          ? TimeOfDayModel.fromJson(
-              d['plannedEnd'] as Map<String, dynamic>)
+          ? TimeOfDayModel.fromJson(d['plannedEnd'] as Map<String, dynamic>)
           : null,
       recentLogs: d['recentLogs'] != null
           ? (d['recentLogs'] as List<dynamic>)
-              .map((e) =>
-                  RoutineLog.fromJson(e as Map<String, dynamic>))
+              .map((e) => RoutineLog.fromJson(e as Map<String, dynamic>))
               .toList()
           : const [],
-      createdAt:
-          (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       activeDays: d['activeDays'] != null
           ? Set<int>.from((d['activeDays'] as List<dynamic>).cast<int>())
           : const {1, 2, 3, 4, 5, 6, 7},
+      archivedAt: d['archivedAt'] != null
+          ? (d['archivedAt'] as Timestamp).toDate()
+          : null,
     );
   }
 
@@ -142,8 +142,7 @@ class FirestoreService {
         dailyResetHour: d['dailyResetHour'] as int? ?? 2,
         dailyResetMinute: d['dailyResetMinute'] as int? ?? 30,
         partialCompletion: d['partialCompletion'] as bool? ?? false,
-        notificationsEnabled:
-            d['notificationsEnabled'] as bool? ?? true,
+        notificationsEnabled: d['notificationsEnabled'] as bool? ?? true,
         notificationStartHour: d['notificationStartHour'] as int? ?? 6,
         notificationStartMinute: d['notificationStartMinute'] as int? ?? 30,
         notificationEndHour: d['notificationEndHour'] as int? ?? 0,
@@ -157,13 +156,11 @@ class FirestoreService {
                 .byName(d['notificationTiming'] as String)
             : NotificationTiming.scheduledTime,
         notificationTone: d['notificationTone'] != null
-            ? NotificationTone.values
-                .byName(d['notificationTone'] as String)
+            ? NotificationTone.values.byName(d['notificationTone'] as String)
             : NotificationTone.neutral,
         taskReminders: d['taskReminders'] as bool? ?? true,
         routineReminders: d['routineReminders'] as bool? ?? true,
-        recoveryNotifications:
-            d['recoveryNotifications'] as bool? ?? true,
+        recoveryNotifications: d['recoveryNotifications'] as bool? ?? true,
         isPro: true, // BETA TESTING — revert before release
         proValidUntil: d['proValidUntil'] != null
             ? (d['proValidUntil'] as Timestamp).toDate()
@@ -312,8 +309,10 @@ class FirestoreService {
   /// Returns all log doc IDs (YYYY-MM-DD strings) that exist for a given
   /// year+month. Used to render calendar dots.
   Stream<Set<String>> loggedDatesStream(String uid, int year, int month) {
-    final start = '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-01';
-    final end = '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-31';
+    final start =
+        '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-01';
+    final end =
+        '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-31';
     return _logs(uid)
         .where(FieldPath.documentId, isGreaterThanOrEqualTo: start)
         .where(FieldPath.documentId, isLessThanOrEqualTo: end)
@@ -329,9 +328,7 @@ class FirestoreService {
         .where(FieldPath.documentId, isGreaterThanOrEqualTo: startDate)
         .where(FieldPath.documentId, isLessThanOrEqualTo: endDate)
         .get();
-    return snap.docs
-        .map((d) => DailyLog.fromJson(d.data()))
-        .toList();
+    return snap.docs.map((d) => DailyLog.fromJson(d.data())).toList();
   }
 
   /// Fetches every log doc for this user, ordered by date ascending.
@@ -380,7 +377,8 @@ class FirestoreService {
   }
 
   /// Batch-upserts all routines (used by SyncService.push).
-  Future<void> batchSaveRoutines(String uid, List<RoutineModel> routines) async {
+  Future<void> batchSaveRoutines(
+      String uid, List<RoutineModel> routines) async {
     final col = _routines(uid);
     for (var i = 0; i < routines.length; i += 400) {
       final chunk = routines.sublist(i, (i + 400).clamp(0, routines.length));
@@ -407,8 +405,7 @@ class FirestoreService {
 
   /// Writes Pro status after a verified purchase. Uses merge so other
   /// settings fields are not affected.
-  Future<void> savePro(String uid, {required bool isPro}) =>
-      _settings(uid).set(
+  Future<void> savePro(String uid, {required bool isPro}) => _settings(uid).set(
         {'isPro': isPro},
         SetOptions(merge: true),
       );
@@ -461,8 +458,7 @@ class FirestoreService {
       String uid, List<RepeatTemplate> templates) async {
     final col = _repeatTemplates(uid);
     for (var i = 0; i < templates.length; i += 400) {
-      final chunk =
-          templates.sublist(i, (i + 400).clamp(0, templates.length));
+      final chunk = templates.sublist(i, (i + 400).clamp(0, templates.length));
       final batch = _db.batch();
       for (final t in chunk) {
         batch.set(col.doc(t.id), t.toJson());

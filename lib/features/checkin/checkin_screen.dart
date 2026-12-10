@@ -311,6 +311,10 @@ class _CarriedRow extends ConsumerWidget {
       ..showSnackBar(SnackBar(
         content: Text(text),
         action: action,
+        // A bar with a button (Undo) would otherwise stay until dismissed.
+        persist: false,
+        duration: const Duration(seconds: 3),
+        dismissDirection: DismissDirection.horizontal,
       ));
   }
 
@@ -363,7 +367,7 @@ class _CarriedRow extends ConsumerWidget {
       action: SnackBarAction(
         label: 'Undo',
         textColor: AppColors.accent,
-        onPressed: () => notifier.addTask(removed),
+        onPressed: () => notifier.restoreTask(removed),
       ),
     );
   }

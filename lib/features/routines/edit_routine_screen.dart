@@ -80,6 +80,13 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
   Future<void> _save(RoutineModel original) async {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
+    if (activeRoutineNamed(ref.read(routinesProvider), name,
+            excludeId: original.id) !=
+        null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('"$name" already exists')));
+      return;
+    }
 
     setState(() => _isSaving = true);
 
@@ -125,7 +132,8 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
         ),
         title: Text('Delete routine?', style: AppTextStyles.headingSmall),
         content: Text(
-          'This routine and all its logs will be permanently removed.',
+          'It will be removed from Today and your score. Its history is '
+          'kept: add a routine with the same name later to continue it.',
           style: AppTextStyles.bodyMedium.copyWith(
             color: AppColors.textSecondary,
           ),
@@ -162,8 +170,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
   @override
   Widget build(BuildContext context) {
     final routines = ref.watch(routinesProvider);
-    final routine =
-        routines.where((r) => r.id == widget.routineId).firstOrNull;
+    final routine = routines.where((r) => r.id == widget.routineId).firstOrNull;
 
     if (routine == null) {
       return Scaffold(
@@ -182,8 +189,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('Routine not found',
-                    style: AppTextStyles.headingMedium),
+                Text('Routine not found', style: AppTextStyles.headingMedium),
                 const SizedBox(height: 20),
                 AppButton.ghost(
                   label: 'Go back',
@@ -250,8 +256,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                           child: Text('$i h'),
                         ),
                       ),
-                      onChanged: (v) =>
-                          setState(() => _durationHours = v ?? 0),
+                      onChanged: (v) => setState(() => _durationHours = v ?? 0),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -278,8 +283,8 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
 
               // Planned time toggle
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
@@ -288,12 +293,10 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Set a planned time',
-                        style: AppTextStyles.labelLarge),
+                    Text('Set a planned time', style: AppTextStyles.labelLarge),
                     Switch(
                       value: _setPlannedTime,
-                      onChanged: (v) =>
-                          setState(() => _setPlannedTime = v),
+                      onChanged: (v) => setState(() => _setPlannedTime = v),
                     ),
                   ],
                 ),
@@ -337,8 +340,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                                   style: AppTextStyles.labelMedium),
                               const Spacer(),
                               const Icon(Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: AppColors.textSecondary),
+                                  size: 18, color: AppColors.textSecondary),
                             ],
                           ),
                         ),
@@ -370,8 +372,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                                   style: AppTextStyles.labelMedium),
                               const Spacer(),
                               const Icon(Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: AppColors.textSecondary),
+                                  size: 18, color: AppColors.textSecondary),
                             ],
                           ),
                         ),
@@ -559,8 +560,7 @@ class _StyledDropdown<T> extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide:
-                  const BorderSide(color: AppColors.accent, width: 1.5),
+              borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
             ),
             filled: true,
             fillColor: AppColors.surface,

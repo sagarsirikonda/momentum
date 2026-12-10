@@ -34,8 +34,7 @@ class HiveService {
     _templates = await Hive.openBox<String>('repeat_templates');
   }
 
-  bool get isEmpty =>
-      _tasks.isEmpty && _routines.isEmpty && _streak.isEmpty;
+  bool get isEmpty => _tasks.isEmpty && _routines.isEmpty && _streak.isEmpty;
 
   // ── Tasks ────────────────────────────────────────────────────────────────────
 
@@ -55,12 +54,19 @@ class HiveService {
 
   // ── Routines ─────────────────────────────────────────────────────────────────
 
-  List<RoutineModel> getRoutines() {
+  /// Active routines. Deleted (archived) ones are left out unless
+  /// [includeArchived] — sync needs them so their history is backed up.
+  List<RoutineModel> getRoutines({bool includeArchived = false}) {
     return _routines.values
-        .map((j) => RoutineModel.fromJson(jsonDecode(j) as Map<String, dynamic>))
+        .map(
+            (j) => RoutineModel.fromJson(jsonDecode(j) as Map<String, dynamic>))
+        .where((r) => includeArchived || !r.isArchived)
         .toList()
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   }
+
+  List<RoutineModel> getArchivedRoutines() =>
+      getRoutines(includeArchived: true).where((r) => r.isArchived).toList();
 
   Future<void> saveRoutine(RoutineModel routine) =>
       _routines.put(routine.id, jsonEncode(routine.toJson()));
@@ -126,7 +132,8 @@ class HiveService {
 
   List<RecoveryTask> getRecoveryTasks() {
     return _recovery.values
-        .map((j) => RecoveryTask.fromJson(jsonDecode(j) as Map<String, dynamic>))
+        .map(
+            (j) => RecoveryTask.fromJson(jsonDecode(j) as Map<String, dynamic>))
         .toList()
       ..sort((a, b) => a.assignedDate.compareTo(b.assignedDate));
   }

@@ -1,10 +1,11 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -13,14 +14,50 @@ import '../models/routine_model.dart';
 import '../models/task_model.dart';
 import '../models/user_settings_model.dart';
 
-// ── Background notification action handler ────────────────────────────────────
-// Must be top-level with this pragma so Flutter can call it from a background
-// isolate when the app is killed.
+// ── Task reminder actions (Done / Snooze 15m) ─────────────────────────────────
+// Android runs these buttons in a separate background isolate, even while the
+// app is open. That isolate must not write app data itself (the app keeps its
+// own copy in memory and would overwrite it), so it only:
+//   1. clears / re-schedules the notification, and
+//   2. queues the action in SharedPreferences and pings the app if it's alive.
+// The app applies queued actions through its normal task logic (score, streak,
+// sync) right away when running, otherwise on its next start.
+
+const _pendingActionsKey = 'pending_task_actions';
+const _actionPortName = 'momentum_task_actions';
+
+/// A Done / Snooze tapped on a reminder, waiting for the app to apply it.
+class PendingTaskAction {
+  final String taskId;
+  final String action; // 'done' | 'snooze'
+  /// Done: when it was tapped. Snooze: the new reminder time.
+  final DateTime at;
+
+  const PendingTaskAction(this.taskId, this.action, this.at);
+
+  Map<String, dynamic> toJson() =>
+      {'taskId': taskId, 'action': action, 'at': at.toIso8601String()};
+
+  static PendingTaskAction? fromJson(String raw) {
+    try {
+      final d = jsonDecode(raw) as Map<String, dynamic>;
+      return PendingTaskAction(d['taskId'] as String, d['action'] as String,
+          DateTime.parse(d['at'] as String));
+    } catch (_) {
+      return null;
+    }
+  }
+}
 
 @pragma('vm:entry-point')
 Future<void> onNotificationAction(NotificationResponse response) async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _handleTaskAction(response);
+}
 
+Future<void> _handleTaskAction(NotificationResponse response) async {
+  final action = response.actionId;
+  if (action != 'done' && action != 'snooze') return;
   final payload = response.payload;
   if (payload == null) return;
 
@@ -30,78 +67,63 @@ Future<void> onNotificationAction(NotificationResponse response) async {
   } catch (_) {
     return;
   }
-
   final taskId = data['taskId'] as String?;
   if (taskId == null) return;
   final title = data['title'] as String? ?? '';
 
-  switch (response.actionId) {
-    case 'done':
-      await _bgMarkDone(taskId);
-    case 'snooze':
-      await _bgSnooze(taskId, title);
-    case 'open':
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('pending_open_task', taskId);
-  }
-}
-
-Future<void> _bgMarkDone(String taskId) async {
-  // Open Hive only if not already open (app killed vs background)
-  if (!Hive.isBoxOpen('tasks')) {
-    await Hive.initFlutter();
-    await Hive.openBox<String>('tasks');
-  }
-  final box = Hive.box<String>('tasks');
-  final raw = box.get(taskId);
-  if (raw != null) {
-    final map = jsonDecode(raw) as Map<String, dynamic>;
-    map['status'] = 'completed';
-    map['completedAt'] = DateTime.now().toIso8601String();
-    await box.put(taskId, jsonEncode(map));
-  }
-  // Cancel entire series
   final plugin = FlutterLocalNotificationsPlugin();
   await plugin.initialize(
     const InitializationSettings(
       android: AndroidInitializationSettings('@drawable/notification_icon'),
     ),
   );
+  // Either way, the rest of this reminder's series is no longer wanted.
   final base = taskId.hashCode.abs() % 100000;
   for (var i = 0; i < 4; i++) {
     await plugin.cancel(base + i);
   }
   await plugin.cancel(base + 50); // snooze slot
+
+  var at = DateTime.now();
+  if (action == 'snooze') {
+    at = DateTime(at.year, at.month, at.day, at.hour, at.minute)
+        .add(const Duration(minutes: 15));
+    // Fire the snoozed reminder even if the app isn't opened before then.
+    await _scheduleSnoozed(plugin, taskId, title, at);
+  }
+
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  final queue = prefs.getStringList(_pendingActionsKey) ?? <String>[];
+  queue.add(jsonEncode(PendingTaskAction(taskId, action!, at).toJson()));
+  await prefs.setStringList(_pendingActionsKey, queue);
+
+  // App running? Tell it to apply the action now.
+  IsolateNameServer.lookupPortByName(_actionPortName)?.send(null);
 }
 
-Future<void> _bgSnooze(String taskId, String title) async {
+Future<void> _scheduleSnoozed(FlutterLocalNotificationsPlugin plugin,
+    String taskId, String title, DateTime at) async {
   tz_data.initializeTimeZones();
   final tzName = await FlutterTimezone.getLocalTimezone();
   tz.setLocalLocation(tz.getLocation(tzName));
 
-  final plugin = FlutterLocalNotificationsPlugin();
-  await plugin.initialize(
-    const InitializationSettings(
-      android: AndroidInitializationSettings('@drawable/notification_icon'),
-    ),
-  );
   final ap = plugin.resolvePlatformSpecificImplementation<
       AndroidFlutterLocalNotificationsPlugin>();
   final canExact = await ap?.canScheduleExactNotifications() ?? true;
-  final fireAt =
-      tz.TZDateTime.now(tz.local).add(const Duration(minutes: 15));
 
   await plugin.zonedSchedule(
     taskId.hashCode.abs() % 100000 + 50,
-    'Snoozed reminder',
     title.isNotEmpty ? title : 'Task reminder',
-    fireAt,
+    'Snoozed for 15 minutes',
+    tz.TZDateTime.from(at, tz.local),
     const NotificationDetails(
       android: AndroidNotificationDetails(
         'tasks_channel',
         'Task Reminders',
         importance: Importance.high,
         priority: Priority.high,
+        actions: NotificationService._taskActions,
       ),
     ),
     androidScheduleMode: canExact
@@ -125,8 +147,26 @@ class NotificationService {
   static const _routinesChannelId = 'routines_channel_v2';
   static const _recoveryChannelId = 'recovery_channel';
 
-  // Set by the app to handle "Open Task" taps when the app is in foreground.
-  static void Function(String taskId)? onOpenTask;
+  /// Set by the app: "Open app" (or a tap on the notification) while running.
+  static void Function()? onOpenApp;
+
+  /// Set by the app: Done / Snooze were queued, apply them now.
+  static void Function()? onPendingActions;
+
+  ReceivePort? _actionPort;
+
+  /// Takes (and clears) the Done / Snooze actions waiting to be applied.
+  static Future<List<PendingTaskAction>> takePendingActions(
+      SharedPreferences prefs) async {
+    await prefs.reload();
+    final raw = prefs.getStringList(_pendingActionsKey);
+    if (raw == null || raw.isEmpty) return const [];
+    await prefs.remove(_pendingActionsKey);
+    return raw
+        .map(PendingTaskAction.fromJson)
+        .whereType<PendingTaskAction>()
+        .toList();
+  }
 
   // ── Vibration patterns ────────────────────────────────────────────────────
 
@@ -134,7 +174,7 @@ class NotificationService {
   static final _hardVibration =
       Int64List.fromList([0, 500, 150, 500, 150, 500]);
 
-  // ── Notification actions (medium / hard only) ─────────────────────────────
+  // ── Notification actions ──────────────────────────────────────────────────
 
   static const _taskActions = [
     AndroidNotificationAction(
@@ -147,11 +187,13 @@ class NotificationService {
       'snooze',
       'Snooze 15m',
       showsUserInterface: false,
+      cancelNotification: true,
     ),
     AndroidNotificationAction(
       'open',
-      'Open Task',
+      'Open app',
       showsUserInterface: true,
+      cancelNotification: true,
     ),
   ];
 
@@ -161,6 +203,15 @@ class NotificationService {
     tz_data.initializeTimeZones();
     final tzName = await FlutterTimezone.getLocalTimezone();
     tz.setLocalLocation(tz.getLocation(tzName));
+
+    // Lets the background action isolate wake this (running) app.
+    if (_actionPort == null) {
+      final port = ReceivePort();
+      IsolateNameServer.removePortNameMapping(_actionPortName);
+      IsolateNameServer.registerPortWithName(port.sendPort, _actionPortName);
+      port.listen((_) => onPendingActions?.call());
+      _actionPort = port;
+    }
 
     const android =
         AndroidInitializationSettings('@drawable/notification_icon');
@@ -204,28 +255,17 @@ class NotificationService {
     );
   }
 
-  // ── Foreground action handler ─────────────────────────────────────────────
+  // ── Foreground handler ────────────────────────────────────────────────────
+  // Taps on the notification itself and "Open app" arrive here (the app is
+  // opened for them). Done / Snooze normally go to the background handler.
 
   void _onForegroundAction(NotificationResponse response) {
-    final payload = response.payload;
-    if (payload == null) return;
-    Map<String, dynamic> data;
-    try {
-      data = jsonDecode(payload) as Map<String, dynamic>;
-    } catch (_) {
-      return;
-    }
-    final taskId = data['taskId'] as String?;
-    if (taskId == null) return;
-    final title = data['title'] as String? ?? '';
-
     switch (response.actionId) {
       case 'done':
-        _bgMarkDone(taskId);
       case 'snooze':
-        _bgSnooze(taskId, title);
-      case 'open':
-        onOpenTask?.call(taskId);
+        _handleTaskAction(response);
+      default:
+        onOpenApp?.call();
     }
   }
 
@@ -301,15 +341,14 @@ class NotificationService {
 
     // Respect active hours window (supports cross-midnight ranges)
     final reminderMinutes = reminderAt.hour * 60 + reminderAt.minute;
-    final windowStart = settings.notificationStartHour * 60 +
-        settings.notificationStartMinute;
+    final windowStart =
+        settings.notificationStartHour * 60 + settings.notificationStartMinute;
     final windowEnd =
         settings.notificationEndHour * 60 + settings.notificationEndMinute;
     if (!_inWindow(reminderMinutes, windowStart, windowEnd)) return '';
 
     final canExact = await _canExactAlarm();
-    final payload =
-        jsonEncode({'taskId': task.id, 'title': task.title});
+    final payload = jsonEncode({'taskId': task.id, 'title': task.title});
     final offsets = _offsetsFor(task.effort);
 
     try {
@@ -319,7 +358,8 @@ class NotificationService {
 
         await _plugin.zonedSchedule(
           _idFor(task.id) + i,
-          _seriesTitle(task.title, i, offsets.length, settings.notificationTone),
+          _seriesTitle(
+              task.title, i, offsets.length, settings.notificationTone),
           _seriesBody(task.title, i, settings.notificationTone),
           tz.TZDateTime.from(fireAt, tz.local),
           NotificationDetails(
@@ -371,7 +411,8 @@ class NotificationService {
     final plannedStart = routine.plannedStart;
     if (plannedStart == null) return;
 
-    final allowedDays = routine.activeDays.intersection(settings.notificationDays);
+    final allowedDays =
+        routine.activeDays.intersection(settings.notificationDays);
     if (allowedDays.isEmpty) return;
 
     final next = _nextOccurrence(
@@ -466,8 +507,7 @@ class NotificationService {
     return 'Follow-up reminder';
   }
 
-  String _seriesBody(
-      String taskTitle, int index, NotificationTone tone) {
+  String _seriesBody(String taskTitle, int index, NotificationTone tone) {
     if (index == 0) return _taskMessage(taskTitle, tone).$2;
     return taskTitle;
   }
@@ -522,8 +562,10 @@ class NotificationService {
 
   (String, String) _routineMessage(String name, NotificationTone tone) =>
       switch (tone) {
-        NotificationTone.calm =>
-          ('Routine check-in', 'How about starting $name?'),
+        NotificationTone.calm => (
+            'Routine check-in',
+            'How about starting $name?'
+          ),
         NotificationTone.firm => ('Start now', '$name — begin now'),
         _ => ('Routine time', 'Time for $name'),
       };

@@ -12,7 +12,6 @@ import '../models/streak_model.dart';
 import '../models/task_model.dart';
 import '../models/user_settings_model.dart';
 import '../services/hive_service.dart';
-import '../services/home_widget_service.dart';
 import '../services/notification_service.dart';
 
 // ── SharedPreferences (injected from main) ───────────────────────────────────
@@ -57,8 +56,10 @@ class UserSettingsNotifier extends StateNotifier<UserSettings> {
   static UserSettings _loadAndMigrate() {
     final s = HiveService.instance.getSettings() ?? const UserSettings();
     // Migrate old default window (9:00 AM–6:00 PM) to new default (6:30 AM–12:30 AM)
-    if (s.notificationStartHour == 9 && s.notificationStartMinute == 0 &&
-        s.notificationEndHour == 18 && s.notificationEndMinute == 0) {
+    if (s.notificationStartHour == 9 &&
+        s.notificationStartMinute == 0 &&
+        s.notificationEndHour == 18 &&
+        s.notificationEndMinute == 0) {
       return s.copyWith(
         notificationStartHour: 6,
         notificationStartMinute: 30,
@@ -109,8 +110,6 @@ class UserSettingsNotifier extends StateNotifier<UserSettings> {
     _save();
   }
 
-
-
   void setNotificationTiming(NotificationTiming timing) {
     state = state.copyWith(notificationTiming: timing);
     _save();
@@ -132,8 +131,7 @@ class UserSettingsNotifier extends StateNotifier<UserSettings> {
   }
 
   void toggleRecoveryNotifications() {
-    state = state.copyWith(
-        recoveryNotifications: !state.recoveryNotifications);
+    state = state.copyWith(recoveryNotifications: !state.recoveryNotifications);
     _save();
   }
 }
@@ -181,6 +179,22 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
     if (!_active) return;
     state = state.where((t) => t.id != id).toList();
     await HiveService.instance.deleteTask(id);
+    // A deleted task must not keep reminding.
+    await NotificationService.instance.cancelTaskReminder(id);
+  }
+
+  /// Undo of a delete: puts the task back and its reminder too, if still ahead.
+  Future<void> restoreTask(TaskModel task) async {
+    if (!_active || state.any((t) => t.id == task.id)) return;
+    await addTask(task);
+    final reminder = task.reminderAt;
+    if ((task.status == TaskStatus.pending ||
+            task.status == TaskStatus.carriedOver) &&
+        reminder != null &&
+        reminder.isAfter(DateTime.now())) {
+      await NotificationService.instance.scheduleTaskReminder(
+          task, HiveService.instance.getSettings() ?? const UserSettings());
+    }
   }
 
   Future<void> clearAll() async {
@@ -227,6 +241,33 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
     ));
     if (done) NotificationService.instance.cancelTaskReminder(id);
     _evaluateStreak();
+  }
+
+  /// "Done" on a reminder notification: completes the task at the time the
+  /// button was tapped. Ignored if it was completed or removed meanwhile.
+  Future<void> completeFromReminder(String id, DateTime at) async {
+    final task = state.where((t) => t.id == id).firstOrNull;
+    if (task == null || task.status != TaskStatus.pending) return;
+    await updateTask(task.copyWith(
+      status: TaskStatus.completed,
+      completedAt: at,
+    ));
+    await NotificationService.instance.cancelTaskReminder(id);
+    _evaluateStreak();
+  }
+
+  /// "Snooze 15m" on a reminder notification: the task's reminder moves to
+  /// [at] (15 minutes after the tap) and its reminders are scheduled from there.
+  Future<void> snoozeReminder(String id, DateTime at) async {
+    final task = state.where((t) => t.id == id).firstOrNull;
+    if (task == null || task.status != TaskStatus.pending) return;
+    final updated = task.copyWith(reminderAt: at);
+    await updateTask(updated);
+    if (at.isAfter(DateTime.now())) {
+      await NotificationService.instance.cancelTaskReminder(id);
+      await NotificationService.instance.scheduleTaskReminder(
+          updated, HiveService.instance.getSettings() ?? const UserSettings());
+    }
   }
 
   Future<void> completeRecovery(String id) async {
@@ -283,8 +324,8 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
 
 final tasksProvider =
     StateNotifierProvider<TasksNotifier, List<TaskModel>>((ref) {
-  final uid = ref.watch(currentUserProvider).value?.uid
-      ?? FirebaseAuth.instance.currentUser?.uid;
+  final uid = ref.watch(currentUserProvider).value?.uid ??
+      FirebaseAuth.instance.currentUser?.uid;
   if (uid == null || uid.isEmpty) return TasksNotifier.empty();
   return TasksNotifier(
     onActive: () => ref.read(streakProvider.notifier).markActiveToday(),
@@ -320,8 +361,29 @@ bool hasDuplicateTodayTask(
   String? excludeId,
 }) {
   final key = normalizeTaskTitle(title);
-  return todayTasks.any(
-      (t) => t.id != excludeId && normalizeTaskTitle(t.title) == key);
+  return todayTasks
+      .any((t) => t.id != excludeId && normalizeTaskTitle(t.title) == key);
+}
+
+/// The active routine named like [name] (see [normalizeTaskTitle]), if any.
+/// [excludeId] skips the routine being edited.
+RoutineModel? activeRoutineNamed(List<RoutineModel> routines, String name,
+    {String? excludeId}) {
+  final key = normalizeTaskTitle(name);
+  return routines
+      .where((r) => r.id != excludeId && normalizeTaskTitle(r.name) == key)
+      .firstOrNull;
+}
+
+/// The most recently deleted routine named like [name], if any.
+RoutineModel? archivedRoutineNamed(String name) {
+  final key = normalizeTaskTitle(name);
+  final matches = HiveService.instance
+      .getArchivedRoutines()
+      .where((r) => normalizeTaskTitle(r.name) == key)
+      .toList()
+    ..sort((a, b) => b.archivedAt!.compareTo(a.archivedAt!));
+  return matches.firstOrNull;
 }
 
 final upcomingTasksProvider = Provider<List<TaskModel>>((ref) {
@@ -370,10 +432,42 @@ class RoutinesNotifier extends StateNotifier<List<RoutineModel>> {
     await HiveService.instance.saveRoutine(routine);
   }
 
+  /// "Delete": hides the routine everywhere but keeps its history, so a
+  /// routine added later with the same name can continue it.
   Future<void> deleteRoutine(String id) async {
     if (!_active) return;
+    final routine = state.where((r) => r.id == id).firstOrNull;
     state = state.where((r) => r.id != id).toList();
-    await HiveService.instance.deleteRoutine(id);
+    if (routine != null) {
+      await HiveService.instance
+          .saveRoutine(routine.copyWith(archivedAt: DateTime.now()));
+    }
+    await NotificationService.instance.cancelRoutineReminder(id);
+  }
+
+  /// Brings a deleted routine back with the new [settings] (name, times, days,
+  /// minutes), keeping its id, start date and logged sessions.
+  Future<RoutineModel?> continueRoutine(
+      String archivedId, RoutineModel settings) async {
+    if (!_active) return null;
+    final old = HiveService.instance
+        .getArchivedRoutines()
+        .where((r) => r.id == archivedId)
+        .firstOrNull;
+    if (old == null) return null;
+    final restored = RoutineModel(
+      id: old.id,
+      name: settings.name,
+      durationHours: settings.durationHours,
+      durationMinutes: settings.durationMinutes,
+      plannedStart: settings.plannedStart,
+      plannedEnd: settings.plannedEnd,
+      recentLogs: old.recentLogs,
+      createdAt: old.createdAt,
+      activeDays: settings.activeDays,
+    );
+    await addRoutine(restored);
+    return restored;
   }
 
   Future<void> clearAll() async {
@@ -401,8 +495,8 @@ class RoutinesNotifier extends StateNotifier<List<RoutineModel>> {
 
 final routinesProvider =
     StateNotifierProvider<RoutinesNotifier, List<RoutineModel>>((ref) {
-  final uid = ref.watch(currentUserProvider).value?.uid
-      ?? FirebaseAuth.instance.currentUser?.uid;
+  final uid = ref.watch(currentUserProvider).value?.uid ??
+      FirebaseAuth.instance.currentUser?.uid;
   if (uid == null || uid.isEmpty) return RoutinesNotifier.empty();
   return RoutinesNotifier();
 });
@@ -442,7 +536,8 @@ class StreakNotifier extends StateNotifier<StreakData> {
   Future<void> unpause() async {
     if (!state.isPaused) return;
     _beforeUnpause = state;
-    final newState = state.copyWith(isPaused: false, clearPauseReason: true, clearDaysRemaining: true);
+    final newState = state.copyWith(
+        isPaused: false, clearPauseReason: true, clearDaysRemaining: true);
     state = newState;
     await HiveService.instance.saveStreak(newState);
   }
@@ -485,13 +580,13 @@ class StreakNotifier extends StateNotifier<StreakData> {
 
 final todayRoutinesProvider = Provider<List<RoutineModel>>((ref) {
   final today = DateTime.now().weekday; // 1=Mon..7=Sun
-  return ref.watch(routinesProvider)
+  return ref
+      .watch(routinesProvider)
       .where((r) => r.activeDays.contains(today))
       .toList();
 });
 
-final streakProvider =
-    StateNotifierProvider<StreakNotifier, StreakData>((ref) {
+final streakProvider = StateNotifierProvider<StreakNotifier, StreakData>((ref) {
   final uid = ref.watch(currentUserProvider).value?.uid;
   if (uid == null || uid.isEmpty) return StreakNotifier();
   return StreakNotifier();
@@ -525,7 +620,8 @@ class ScoreState {
 
 final scoreProvider = Provider<ScoreState>((ref) {
   final todayTasks = ref.watch(todayTasksProvider);
-  final routines = ref.watch(routinesProvider);
+  // Only routines scheduled today, as in the score saved at the daily reset.
+  final routines = ref.watch(todayRoutinesProvider);
   final streak = ref.watch(streakProvider);
   final recoveryTasks = ref.watch(recoveryTasksProvider);
 
@@ -560,9 +656,8 @@ final scoreProvider = Provider<ScoreState>((ref) {
               l.date.day == now.day)
           .fold(0, (sum, l) => sum + l.minutesLogged);
       final planned = r.totalMinutes;
-      final pct = planned > 0
-          ? loggedMins / planned
-          : (loggedMins > 0 ? 1.0 : 0.0);
+      final pct =
+          planned > 0 ? loggedMins / planned : (loggedMins > 0 ? 1.0 : 0.0);
       totalScore += (pct / 0.75).clamp(0.0, 1.0);
     }
     routinesPoints = ((totalScore / routines.length) * 40).round();
@@ -572,9 +667,8 @@ final scoreProvider = Provider<ScoreState>((ref) {
   // Only awarded when there is actual activity today (tasks or routines scored),
   // so that just having a streak doesn't inflate a day with zero work.
   final activityPoints = tasksPoints + routinesPoints;
-  final consistencyPoints = activityPoints > 0
-      ? (streak.current.clamp(0, 7) / 7.0 * 10).round()
-      : 0;
+  final consistencyPoints =
+      activityPoints > 0 ? (streak.current.clamp(0, 7) / 7.0 * 10).round() : 0;
 
   // Recovery bonus: points per completed task today, capped at 5
   final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
@@ -629,7 +723,8 @@ class RecoveryTasksNotifier extends StateNotifier<List<RecoveryTask>> {
     state = newState;
     await HiveService.instance.saveRecoveryTask(updated);
 
-    final stillPending = newState.any((t) => t.status == RecoveryStatus.pending);
+    final stillPending =
+        newState.any((t) => t.status == RecoveryStatus.pending);
     if (!stillPending) _onAllCompleted();
   }
 
@@ -657,8 +752,8 @@ class RecoveryTasksNotifier extends StateNotifier<List<RecoveryTask>> {
 
 final recoveryTasksProvider =
     StateNotifierProvider<RecoveryTasksNotifier, List<RecoveryTask>>((ref) {
-  final uid = ref.watch(currentUserProvider).value?.uid
-      ?? FirebaseAuth.instance.currentUser?.uid;
+  final uid = ref.watch(currentUserProvider).value?.uid ??
+      FirebaseAuth.instance.currentUser?.uid;
   if (uid == null || uid.isEmpty) return RecoveryTasksNotifier.empty();
   return RecoveryTasksNotifier(
     onAllCompleted: () => ref.read(streakProvider.notifier).unpause(),
@@ -701,8 +796,7 @@ String newId() => _uuid.v4();
 
 // ── Daily Logs ────────────────────────────────────────────────────────────────
 
-class DailyLogsNotifier
-    extends StateNotifier<Map<String, DailyLog>> {
+class DailyLogsNotifier extends StateNotifier<Map<String, DailyLog>> {
   DailyLogsNotifier()
       : super({
           for (final log in HiveService.instance.getAllLogs()) log.date: log
@@ -736,8 +830,7 @@ final logsForRangeProvider =
 // ── Repeat Templates ──────────────────────────────────────────────────────────
 
 class RepeatTemplatesNotifier extends StateNotifier<List<RepeatTemplate>> {
-  RepeatTemplatesNotifier()
-      : super(HiveService.instance.getRepeatTemplates());
+  RepeatTemplatesNotifier() : super(HiveService.instance.getRepeatTemplates());
 
   Future<void> addTemplate(RepeatTemplate t) async {
     state = [...state, t];
@@ -761,8 +854,7 @@ final repeatTemplatesProvider =
 );
 
 // Tracks today's suggestion decisions reactively so the UI updates immediately.
-final todaySuggestionStateProvider =
-    StateProvider<Map<String, String>>((ref) {
+final todaySuggestionStateProvider = StateProvider<Map<String, String>>((ref) {
   final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
   return HiveService.instance.getSuggestionState(today);
 });
@@ -778,22 +870,4 @@ final pendingSuggestionsProvider = Provider<List<RepeatTemplate>>((ref) {
     if (state.containsKey(t.id)) return false;
     return true;
   }).toList();
-});
-
-// ── Home screen widgets ───────────────────────────────────────────────────────
-
-/// Keeps the Android home screen widgets in sync. Watched once by MomentumApp;
-/// any change to today's tasks, routines, upcoming / carried-over tasks or
-/// settings re-writes the widget snapshot (see HomeWidgetService).
-final homeWidgetSyncProvider = Provider<void>((ref) {
-  final user = ref.watch(currentUserProvider).value ??
-      FirebaseAuth.instance.currentUser;
-  HomeWidgetService.instance.schedule(WidgetSnapshotInput(
-    signedIn: user != null,
-    todayTasks: ref.watch(todayTasksProvider),
-    todayRoutines: ref.watch(todayRoutinesProvider),
-    upcomingTasks: ref.watch(upcomingTasksProvider),
-    carriedTasks: ref.watch(carriedOverTasksProvider),
-    settings: ref.watch(userSettingsProvider),
-  ));
 });
