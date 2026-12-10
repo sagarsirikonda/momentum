@@ -5,7 +5,6 @@ plugins {
     id("com.google.firebase.crashlytics")
     // END: FlutterFire Configuration
     id("kotlin-android")
-    id("org.jetbrains.kotlin.plugin.compose")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -23,11 +22,6 @@ android {
 
     kotlinOptions {
         jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
-    // Home screen widgets are written with Jetpack Glance (Compose)
-    buildFeatures {
-        compose = true
     }
 
     defaultConfig {
@@ -60,7 +54,4 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    // Home screen widgets (also pulled in by home_widget; declared so the app
-    // module compiles against it directly)
-    implementation("androidx.glance:glance-appwidget:1.2.0")
 }

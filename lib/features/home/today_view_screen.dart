@@ -12,7 +12,6 @@ import '../../core/models/task_model.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/daily_reset_service.dart';
 import '../../core/services/hive_service.dart';
-import '../../core/services/home_widget_service.dart';
 import '../../core/services/last_visit_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/purchase_service.dart';
@@ -40,41 +39,46 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkReset());
-    // Handle "Open Task" action tapped while app is in foreground
-    NotificationService.onOpenTask = (taskId) {
-      if (mounted) context.push('/tasks/$taskId');
+    // Reminder notification buttons while the app is running.
+    NotificationService.onOpenApp = () {
+      if (mounted) context.go('/home');
     };
+    NotificationService.onPendingActions = _applyReminderActions;
+    _lifecycle = AppLifecycleListener(onResume: _applyReminderActions);
+  }
+
+  AppLifecycleListener? _lifecycle;
+  bool _applyingActions = false;
+
+  /// Applies Done / Snooze tapped on reminder notifications (queued by the
+  /// background handler) through the normal task logic.
+  Future<void> _applyReminderActions() async {
+    if (_applyingActions || !mounted) return;
+    _applyingActions = true;
+    try {
+      final actions = await NotificationService.takePendingActions(
+          ref.read(sharedPreferencesProvider));
+      final tasks = ref.read(tasksProvider.notifier);
+      for (final a in actions) {
+        if (a.action == 'done') {
+          await tasks.completeFromReminder(a.taskId, a.at);
+        } else if (a.action == 'snooze') {
+          await tasks.snoozeReminder(a.taskId, a.at);
+        }
+      }
+    } catch (e, stack) {
+      debugPrint('_applyReminderActions failed: $e\n$stack');
+    } finally {
+      _applyingActions = false;
+    }
   }
 
   @override
   void dispose() {
-    NotificationService.onOpenTask = null;
-    HomeWidgetLinks.detach(_openFromWidget);
+    NotificationService.onOpenApp = null;
+    NotificationService.onPendingActions = null;
+    _lifecycle?.dispose();
     super.dispose();
-  }
-
-  /// Opens the screen a home screen widget tap points at (momentum://…).
-  void _openFromWidget(Uri uri) {
-    if (!mounted) return;
-    final id = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
-    switch (uri.host) {
-      case 'add':
-        context.push('/tasks/create');
-      case 'task':
-        if (id != null) context.push('/tasks/$id');
-      case 'routine':
-        // Expanding the card opens its log form when not yet logged today.
-        context.go('/home');
-        if (id != null) {
-          ref.read(expandedRoutineIdProvider.notifier).state = id;
-        }
-      case 'carried':
-        context.push(id != null ? '/recovery/$id' : '/recovery');
-      case 'recovery':
-        context.push('/recovery');
-      default:
-        context.go('/home');
-    }
   }
 
   // Silently request POST_NOTIFICATIONS on Android 13+. This is a runtime
@@ -115,6 +119,10 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
         // Auto-sync: push to Firestore if more than 12 h since last sync
         SyncService.instance.autoSyncIfNeeded(uid);
       }
+
+      // Done / Snooze tapped while the app was closed: apply before the daily
+      // reset, so a task done last night counts for last night.
+      await _applyReminderActions();
 
       final prefs = ref.read(sharedPreferencesProvider);
       final settings = ref.read(userSettingsProvider);
@@ -164,13 +172,8 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
             '/checkin?days=${LastVisitService.daysSince(lastVisit)}$last');
       }
 
-      // Handle "Open Task" tapped while app was killed (background isolate wrote
-      // the task ID to SharedPreferences; navigate now that the app is running).
-      final pendingTaskId = prefs.getString('pending_open_task');
-      if (pendingTaskId != null) {
-        await prefs.remove('pending_open_task');
-        if (mounted) context.push('/tasks/$pendingTaskId');
-      }
+      // Clean-up: key used by the old "Open Task" button.
+      await prefs.remove('pending_open_task');
 
       // Suggestions sheet: at most once per day, on the first open (it used to
       // pop up on every fresh start). They stay in the "Suggested for today"
@@ -189,10 +192,6 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
     } catch (e, stack) {
       debugPrint('_checkReset failed: $e\n$stack');
     }
-
-    // Startup is done — act on a pending home screen widget tap (and any
-    // later ones while the app is open).
-    if (mounted) HomeWidgetLinks.attach(_openFromWidget);
   }
 
   // ── Suggestion helpers ────────────────────────────────────────────────────

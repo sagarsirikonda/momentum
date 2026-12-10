@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'core/providers/app_providers.dart';
 import 'core/services/hive_service.dart';
-import 'core/services/home_widget_service.dart';
 import 'core/services/notification_service.dart';
 import 'firebase_options.dart';
 
@@ -52,10 +51,6 @@ void main() async {
   ));
 
   final prefs = await SharedPreferences.getInstance();
-
-  // Remember a home screen widget tap that launched the app; the Today screen
-  // acts on it once startup (sync, daily reset) has finished.
-  await HomeWidgetLinks.init();
 
   runApp(
     ProviderScope(
