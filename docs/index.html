@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Momentum — remember what matters, make room to begin again</title>
+<meta name="description" content="Momentum is a personal space to organise your tasks, make time intentional, and stay connected to the things you want to do. Try the interactive prototype in your browser.">
+<meta name="theme-color" content="#17161F">
+<meta property="og:title" content="Momentum — remember what matters. Make room to begin again.">
+<meta property="og:description" content="Tasks, routines and a way back when plans slip. Try the interactive prototype in your browser, no install needed.">
+<meta property="og:image" content="assets/icon.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Spectral:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#" aria-label="Momentum home"><img src="assets/icon.png" alt=""><span class="wordmark">MOMENTUM</span></a>
+    <nav class="links" aria-label="Sections">
+      <a href="#approach">Approach</a>
+      <a href="#features">Features</a>
+      <a href="#resume">Missed days</a>
+      <a href="#plans">Free &amp; Pro</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn primary sm" href="#download"><span class="mi">android</span>Download</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>Free on Android</span>
+        <h1>Remember what matters. <em>Make room to begin again.</em></h1>
+        <p class="lead">A personal space to organise your tasks, make time intentional, and stay connected to the things you want to do. Life doesn't always follow a plan. Momentum helps you keep track of your intentions, see how your days unfold, and find your way back when things don't go as expected.</p>
+        <p class="motto">Remember. Reflect. Resume.</p>
+        <div class="cta">
+          <a class="btn primary" href="#try" id="try-link"><span class="mi">touch_app</span>Explore the experience</a>
+          <a class="btn secondary" href="#download"><span class="mi">download</span>Download for Android</a>
+        </div>
+        <p class="fine">No ads. Start without an account, or sign in to back up and sync.</p>
+      </div>
+
+      <div class="phone-col" id="try">
+        <div class="phone-box" id="phone-box">
+          <div class="phone" id="phone">
+            <iframe src="prototype/" title="Momentum prototype: tap around, nothing is saved" loading="eager"></iframe>
+          </div>
+        </div>
+        <p class="phone-cap"><span class="mi">touch_app</span>The real interface, in your browser. Tap around; nothing is saved.</p>
+        <div class="tries" aria-label="Jump to a part of the prototype">
+          <button class="try" data-go="today">Tick off a task</button>
+          <button class="try" data-go="routine">Log a routine</button>
+          <button class="try" data-go="newTask">Add a task</button>
+          <button class="try" data-go="calendar">Look back on a day</button>
+          <button class="try" data-go="howTo">How to use</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Problem -->
+  <section id="problem" class="alt">
+    <div class="wrap narrow">
+      <div class="kicker reveal">The problem</div>
+      <h2 class="reveal">The problem isn't always planning.<br>It's following through.</h2>
+      <div class="problem reveal">
+        <p class="intents"><span>Exercise.</span> <span>Read a few pages.</span> <span>Learn something new.</span> <span>Call someone you care about.</span></p>
+        <p>You mean to do these things. But days get busy, priorities shift, and some intentions quietly disappear. One missed task becomes an unfinished list. A missed day becomes a lost routine. Eventually the plan itself gets abandoned.</p>
+        <p>Momentum was built around that everyday problem. It isn't another place to collect an endless list. It keeps your intentions visible, and keeps you connected to them.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Remember / Reflect / Resume -->
+  <section id="approach">
+    <div class="wrap">
+      <div class="head reveal">
+        <div class="kicker">A different relationship with productivity</div>
+        <h2>Remember. Reflect. Resume.</h2>
+      </div>
+      <div class="rrr">
+        <div class="r-card reveal">
+          <span class="num">01</span>
+          <h3>Remember</h3>
+          <p>Keep your commitments in sight. Today shows only what belongs to today: your tasks, suggestions for recurring ones, and the routines you've planned.</p>
+          <ul><li>Tasks with effort and reminders</li><li>Suggestions on their scheduled days</li><li>Routines on their active weekdays</li></ul>
+        </div>
+        <div class="r-card reveal">
+          <span class="num">02</span>
+          <h3>Reflect</h3>
+          <p>See how your time was actually spent. A daily score, your streak and the calendar show what got done, what didn't, and how your days add up.</p>
+          <ul><li>A score out of 100, weighted by effort</li><li>Calendar shaded by each day's score</li><li>Weekly and monthly summaries</li></ul>
+        </div>
+        <div class="r-card reveal">
+          <span class="num">03</span>
+          <h3>Resume</h3>
+          <p>Plans change and tasks get missed. Unfinished work gets a visible lifecycle, and a way back in, instead of a fresh start from zero.</p>
+          <ul><li>Three days of carry-over</li><li>Small recovery tasks</li><li>A streak that pauses before it resets</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="alt">
+    <div class="wrap">
+      <div class="head reveal">
+        <div class="kicker">Your day, in one place</div>
+        <h2>Everything happens on Today.</h2>
+        <p class="sub">One screen for tasks, routines and anything that needs another look. Try each one in the prototype above.</p>
+      </div>
+      <div class="grid3">
+        <div class="p-card reveal"><div class="ic"><span class="mi">check_box</span></div><h3>Tasks</h3><p>Turn intentions into commitments: notes, an effort level, a date, a reminder and repeat days. Mark it done or snooze it straight from the notification.</p><button class="show-me" data-go="newTask">Show me<span class="mi">arrow_forward</span></button></div>
+        <div class="p-card reveal"><div class="ic"><span class="mi">schedule</span></div><h3>Routines</h3><p>Plan how you want to spend your time: a goal duration, a time window and the weekdays it belongs to. Log the time you actually spend, right on Today.</p><button class="show-me" data-go="routine">Show me<span class="mi">arrow_forward</span></button></div>
+        <div class="p-card reveal"><div class="ic"><span class="mi">wb_sunny</span></div><h3>Suggestions</h3><p>Recurring tasks come back as suggestions on their days. Add or skip each one, so your day never fills with obligations on its own.</p><button class="show-me" data-go="today">Show me<span class="mi">arrow_forward</span></button></div>
+        <div class="p-card reveal"><div class="ic w"><span class="mi">history</span></div><h3>Carry-over</h3><p>Unfinished tasks stay visible for up to three days. Bring one into today, move it to another date, or let it go.</p><button class="show-me" data-go="today">Show me<span class="mi">arrow_forward</span></button></div>
+        <div class="p-card reveal"><div class="ic v"><span class="mi">favorite</span></div><h3>Recovery</h3><p>When things slip, small recovery tasks help you re-enter action, with a little score bonus. The goal is to restore momentum, not create guilt.</p><button class="show-me" data-go="today">Show me<span class="mi">arrow_forward</span></button></div>
+        <div class="p-card reveal"><div class="ic"><span class="mi">calendar_month</span></div><h3>Calendar &amp; records</h3><p>Look back on any day's tasks, routines and score. Record adds period summaries and a year of activity; Insights (Pro) shows longer patterns.</p><button class="show-me" data-go="calendar">Show me<span class="mi">arrow_forward</span></button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resume: a missed day -->
+  <section id="resume">
+    <div class="wrap score-wrap">
+      <div class="reveal">
+        <div class="kicker">Resume</div>
+        <h2>A missed day isn't the end of the plan.</h2>
+        <p class="sub" style="margin-bottom:18px">People aren't perfectly consistent. An unfinished task isn't automatically a failure. A routine that took less time than planned is still time spent. A hard stretch doesn't have to mean abandoning everything.</p>
+        <p class="sub">Momentum makes room for reflection and re-entry, so you decide what happens next instead of silently losing track of what mattered.</p>
+      </div>
+      <div class="timeline reveal" aria-label="What happens to an unfinished task">
+        <div class="tl"><span class="tl-dot"></span><div><b>Today</b><span>“Pay electricity bill” didn't get done.</span></div></div>
+        <div class="tl"><span class="tl-dot"></span><div><b>Day 1 of 3</b><span>It shows under Carried over. Bring it to today, move it, or let it go.</span></div></div>
+        <div class="tl"><span class="tl-dot w"></span><div><b>Day 2 of 3 · expires tomorrow</b><span>You get a recovery alert, and small recovery tasks help you get moving again.</span></div></div>
+        <div class="tl"><span class="tl-dot v"></span><div><b>If recovery slips too</b><span>Your streak pauses for three days instead of resetting. Finish recovery and it carries on.</span></div></div>
+        <div class="tl last"><span class="tl-dot g"></span><div><b>Every night at 2:30 AM</b><span>Your day closes, the score is saved and tomorrow starts fresh. Late nights still count as today.</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reflect: the score -->
+  <section id="score" class="alt">
+    <div class="wrap score-wrap">
+      <div class="reveal">
+        <div class="kicker">Reflect</div>
+        <h2>One honest number a day.</h2>
+        <p class="sub" style="margin-bottom:32px">The score reflects how the day actually went, not how many boxes you ticked. It's a mirror, not a judge.</p>
+        <div class="score-bar" role="img" aria-label="Tasks 50 points, routines 40 points, consistency 10 points">
+          <div class="sb-t">Tasks 50</div><div class="sb-r">Routines 40</div><div class="sb-c">10</div>
+        </div>
+        <div class="score-legend">
+          <div class="sl"><i style="background:var(--accent)"></i><div><b>Tasks · 50</b><span>Weighted by effort. A hard task counts three times an easy one.</span></div></div>
+          <div class="sl"><i style="background:#4A6CD0"></i><div><b>Routines · 40</b><span>Reach 75% of a routine's goal and it counts as full. Less time still earns partial credit.</span></div></div>
+          <div class="sl"><i style="background:var(--violet)"></i><div><b>Consistency · 10</b><span>Grows with your streak, up to a week, on days you actually did something. Recovery adds up to 5 more.</span></div></div>
+        </div>
+      </div>
+      <div class="mirror reveal" aria-label="Example day">
+        <div class="kicker" style="color:var(--text-2)">An example day</div>
+        <div class="big" style="margin:14px 0 18px"><b>73</b><span>/ 100</span></div>
+        <div class="row"><span>Hard and easy task done, medium one left</span><b>33</b></div>
+        <div class="row"><span>Workout 15 of 30m · Sleep 7h of 8h</span><b>33</b></div>
+        <div class="row"><span>5-day streak</span><b>7</b></div>
+        <div class="streak"><span class="mi">local_fire_department</span>Not perfect. Still a day that moved forward.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Plans -->
+  <section id="plans">
+    <div class="wrap">
+      <div class="head reveal">
+        <div class="kicker">Free &amp; Pro</div>
+        <h2>Everything you need for the day is free.</h2>
+        <p class="sub">Pro is for looking further back. It's a one-time purchase, not a subscription.</p>
+      </div>
+      <div class="plans">
+        <div class="plan reveal">
+          <h3>Free</h3><p class="note">The whole daily experience.</p>
+          <ul>
+            <li><span class="mi">check_circle</span>Tasks, reminders, suggestions, carry-over and recovery</li>
+            <li><span class="mi">check_circle</span>Routines with daily logging</li>
+            <li><span class="mi">check_circle</span>Daily score, streak and calendar</li>
+            <li><span class="mi">check_circle</span>Summaries for this week and this month</li>
+            <li><span class="mi">check_circle</span>Backup and sync with an account</li>
+          </ul>
+        </div>
+        <div class="plan pro reveal">
+          <h3>Pro <span class="tag">ONE-TIME</span></h3><p class="note">For longer patterns.</p>
+          <ul>
+            <li><span class="mi">insights</span>Insights: score trend, best days, your sweet spot</li>
+            <li><span class="mi">insights</span>Routine reliability and start times</li>
+            <li><span class="mi">insights</span>Last week, last month and custom ranges</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Privacy -->
+  <section id="privacy" class="alt">
+    <div class="wrap">
+      <div class="head reveal">
+        <div class="kicker">Your data</div>
+        <h2>Yours, from start to finish.</h2>
+      </div>
+      <div class="priv">
+        <div class="p-card reveal"><div class="ic"><span class="mi">person_off</span></div><h3>No account needed</h3><p>Choose "Continue without account" and start. Sign in with Google or email only if you want backup and sync across phones.</p></div>
+        <div class="p-card reveal"><div class="ic"><span class="mi">file_download</span></div><h3>Export any time</h3><p>Take everything you've logged with you, straight from Settings.</p></div>
+        <div class="p-card reveal"><div class="ic"><span class="mi">delete_outline</span></div><h3>Delete in one place</h3><p>Clear your data or remove your account entirely from inside the app.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section id="download" class="dl">
+    <div class="wrap">
+      <div class="box reveal">
+        <img src="assets/icon.png" alt="Momentum app icon">
+        <h2>Start with today.</h2>
+        <p class="sub">Download Momentum for Android and keep your intentions in sight.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/sagarsirikonda/momentum/releases/latest"><span class="mi">android</span>Download the APK</a>
+          <a class="btn secondary" href="#try"><span class="mi">touch_app</span>Try the prototype first</a>
+        </div>
+        <ol class="install">
+          <li><span>Open the latest release and download the APK for your phone (most phones: <b style="color:var(--text)">arm64-v8a</b>).</span></li>
+          <li><span>Open the file. If Android asks, allow your browser to install apps.</span></li>
+          <li><span>Open Momentum, pick "Continue without account" or sign in, and add your first task.</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="alt">
+    <div class="wrap">
+      <div class="head reveal"><div class="kicker">FAQ</div><h2>Questions</h2></div>
+      <div class="faq">
+        <details><summary>Is there an iPhone version?<span class="mi">add</span></summary><p>Not yet. Momentum is on Android for now.</p></details>
+        <details><summary>What happens to a task I don't finish?<span class="mi">add</span></summary><p>It moves to "Carried over" for up to three days. Bring it back to today, move it to another date, or let it go. After three days it expires, so it can't haunt your list forever.</p></details>
+        <details><summary>Will I lose my streak after one bad day?<span class="mi">add</span></summary><p>No. Small recovery tasks come first. If those expire too, your streak pauses for three days before it resets.</p></details>
+        <details><summary>Why does my day end at 2:30 AM?<span class="mi">add</span></summary><p>So late nights still count as today. Your score is saved and the new day starts at 2:30 AM instead of midnight.</p></details>
+        <details><summary>Do I need an account?<span class="mi">add</span></summary><p>No. An account only adds backup and sync across phones.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Belief + status -->
+  <section id="belief" class="belief">
+    <div class="wrap narrow reveal">
+      <div class="kicker">Built around a simple belief</div>
+      <p class="belief-q">Productivity should help people live more intentionally. It shouldn't become another source of pressure.</p>
+      <p class="sub">Momentum is an independent project exploring how task management, time awareness and self-reflection can work together in a more human way. The objective isn't a perfect day every day. It's to keep finding your way forward.</p>
+      <p class="status"><span class="mi">construction</span><span>Momentum is in active development. What you see here reflects the current build and will keep evolving. <a href="https://github.com/sagarsirikonda/momentum">Follow along on GitHub</a>.</span></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="wordmark" style="font-size:15px;color:var(--text-2)">MOMENTUM</span>
+    <span class="foot-motto">Remember. Reflect. Resume.</span>
+    <span class="sp"></span>
+    <a href="#try">Prototype</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/sagarsirikonda/momentum">GitHub</a>
+    <span>© 2026</span>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>
