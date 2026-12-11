@@ -53,6 +53,22 @@ class AppColors {
   // ── Overlays ──────────────────────────────────────────────────────────────
   static const Color overlay = Color(0xC717161F);
   static const Color scrim = Color(0xA3000000);
+
+  // ── Routine colours ───────────────────────────────────────────────────────
+  /// Pastel identity colours for routines on the day track, handed out in the
+  /// order routines were created.
+  static const List<Color> routinePalette = [
+    Color(0xFF8FB3FF), // periwinkle
+    Color(0xFFFFB98A), // peach
+    Color(0xFF8FE3B4), // mint
+    Color(0xFFC3A8FF), // lavender
+    Color(0xFFF5D77A), // butter
+    Color(0xFFFF9EC7), // pink
+    Color(0xFF7FDDEB), // aqua
+  ];
+
+  static Color routineColor(int index) =>
+      routinePalette[index % routinePalette.length];
 }
 
 /// The few gradients that carry emphasis. Everything else is a solid surface.
