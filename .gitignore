@@ -56,3 +56,6 @@ android/local.properties
 *.keystore
 *.jks
 android/key.properties
+
+# Claude Code (local settings)
+.claude/
