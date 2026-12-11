@@ -1,187 +1,256 @@
-# MOMENTUM
+<p align="center">
+  <img src="docs/assets/icon.png" width="88" alt="Momentum app icon">
+</p>
 
-A personal productivity app built with Flutter that helps users build habits through daily tasks, routines, and streak tracking. Features a daily scoring system, recovery mechanics for missed days, and full cloud sync via Firebase.
+<h1 align="center">Momentum</h1>
+
+<h3 align="center">Remember what matters. Make room to begin again.</h3>
+
+<p align="center">
+  Momentum is a personal task and time-management app that helps people stay connected to their intentions, manage their time, and keep going without turning productivity into pressure.
+</p>
+
+<p align="center">
+  It is built around a simple idea: <b>missing a day should not mean losing your direction.</b>
+</p>
+
+<p align="center">
+  <a href="https://sagarsirikonda.github.io/momentum/"><b>Try the live prototype</b></a> ·
+  <a href="https://sagarsirikonda.github.io/momentum/#download">Download for Android</a> ·
+  <a href="#for-developers">Build from source</a>
+</p>
+
+<p align="center">
+  <img alt="Platform: Android" src="https://img.shields.io/badge/platform-Android-568BFF?style=flat-square">
+  <img alt="Built with Flutter" src="https://img.shields.io/badge/built%20with-Flutter-78A2FF?style=flat-square">
+  <img alt="Version 3.0.0" src="https://img.shields.io/badge/version-3.0.0-B5A0FF?style=flat-square">
+</p>
 
 ---
 
-## Tech Stack
+## Preview
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/assets/screenshots/today.jpg" alt="Today: daily score, suggestions and tasks"><br><b>Today</b><br><sub>Score, suggestions and tasks</sub></td>
+    <td align="center" width="25%"><img src="docs/assets/screenshots/tasks.jpg" alt="New task with effort, date and reminder"><br><b>Tasks</b><br><sub>Effort, date and reminder</sub></td>
+    <td align="center" width="25%"><img src="docs/assets/screenshots/routines.jpg" alt="Logging a routine inline on Today"><br><b>Routines</b><br><sub>Log time right on Today</sub></td>
+    <td align="center" width="25%"><img src="docs/assets/screenshots/calendar.jpg" alt="Calendar shaded by daily score, with a day's details"><br><b>Calendar</b><br><sub>Look back on any day</sub></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Captured from the interactive prototype, which uses the app's own theme and sample data. <a href="https://sagarsirikonda.github.io/momentum/">Tap through it yourself →</a></sub></p>
+
+---
+
+## Why Momentum?
+
+People rarely struggle because they don't know what they need to do.
+
+They struggle because everyday life gets in the way.
+
+Tasks get postponed. Plans are forgotten. A missed day becomes two, then a week. Eventually, the structure someone built to improve their life becomes one more thing they feel they've failed at.
+
+Traditional task managers are good at storing tasks. Momentum explores a different question:
+
+**How can an app help people remember their intentions, and return to them when they lose momentum?**
+
+Momentum makes commitments visible, makes time more intentional, and turns missed plans into something to reflect on rather than something to feel punished for.
+
+## The philosophy
+
+Momentum is built around three ideas:
+
+**Remember.** Keep the things you meant to do visible, instead of letting them disappear into forgotten lists.
+
+**Reflect.** Understand how you spent your day through tasks, routines, activity records and daily summaries.
+
+**Resume.** When plans are missed, offer a structured way to revisit unfinished commitments and regain momentum.
+
+The goal isn't perfect productivity. It's sustainable follow-through.
+
+---
+
+## What Momentum does
+
+### Tasks: make intentions actionable
+
+Create tasks with notes, an effort level, a reminder, a scheduled date and optional repetition. Reminders can be marked done or snoozed straight from the notification.
+
+Tasks can be completed, revisited or carried forward when unfinished. Their share of the daily score is weighted by effort: a hard task counts three times as much as an easy one.
+
+### Routines: be intentional with your time
+
+Routines represent how you intend to spend your time.
+
+Plan an activity with a target duration, an optional time window and the weekdays it's active. Log time right on Today, including more than one session when needed. Reaching 75% of the goal counts as a full day.
+
+The point is to make the difference between intended time and actual time visible.
+
+### Carry-over: don't let unfinished things disappear
+
+An unfinished task doesn't simply vanish at the end of the day.
+
+Momentum carries it forward for up to three days, with a visible day count. You can bring it into today, move it to another date, or let it go.
+
+That turns a silently growing backlog into a conscious decision.
+
+### Recovery: a way back into action
+
+Missed tasks can lead to small recovery tasks.
+
+Recovery helps you regain momentum through manageable steps, and earns a small score bonus. It isn't a punishment or a judgement of anyone's productivity. If recovery is missed too, your streak is paused before it ever resets.
+
+### Suggested tasks: remember recurring intentions
+
+Repeat templates suggest recurring tasks on their scheduled days.
+
+You can add a suggestion to the day or skip it. A suggestion never becomes a commitment on its own.
+
+### Daily score and consistency
+
+Momentum brings task completion, routine time and consistency into one score out of 100:
+
+| Part | Points | How it's earned |
+|---|---|---|
+| Tasks | 50 | Share of today's tasks completed, weighted by effort |
+| Routines | 40 | Time logged against each routine's goal (75% counts as full) |
+| Consistency | 10 | Grows with your streak, up to 7 days, on days with activity |
+| Recovery bonus | up to 5 | Completed recovery tasks |
+
+The score is a reflection of the day, not an arbitrary point value attached to every task.
+
+### Calendar and records
+
+Review your activity through the calendar, daily details, period summaries and a year of activity. **Insights** (Pro, a one-time purchase) adds your score trend, best days and routine reliability.
+
+The aim is to help you recognise patterns, not just chase a higher number.
+
+---
+
+## How Momentum works
+
+**1. Decide what matters.**
+Create tasks and define routines for the things you want to make time for.
+
+**2. Move through your day.**
+Use Today as your workspace. Complete tasks and log the time you spend on routines.
+
+**3. Reflect on what happened.**
+Review your daily score, calendar and records to see how your plans turned into action.
+
+**4. Return when plans change.**
+Unfinished tasks stay visible for a limited carry-over period. Recovery gives you a structured way back in when commitments keep slipping.
+
+Your day closes at **2:30 AM**, not midnight, so late nights still count as today.
+
+---
+
+## Designed around people, not perfect schedules
+
+Momentum doesn't assume every day will go to plan.
+
+A task can be missed. A routine can take less time than expected. A person can lose consistency and come back later.
+
+These are normal parts of being human.
+
+Momentum makes those moments visible and manageable, without turning them into a reason to abandon the whole system.
+
+**Momentum is about continuing, not being perfect.**
+
+---
+
+## Try it
+
+- **In your browser:** the [showcase site](https://sagarsirikonda.github.io/momentum/) has an interactive prototype of the app. Tick tasks, log a routine, add a task and browse the calendar, with no install. Nothing you do there is saved.
+- **On your phone:** download the APK from the [latest release](https://github.com/sagarsirikonda/momentum/releases/latest). Most phones need `app-arm64-v8a-release.apk`. You can start with **Continue without account**, or sign in with Google or email to back up and sync.
+
+## Project status
+
+Momentum is under active development. Version **3.0.0** is the current build.
+
+The screenshots and prototype reflect the app at the time they were made. Features, screens and implementation details may change.
+
+---
+
+## For developers
+
+### Technology
 
 | Layer | Technology |
 |---|---|
-| Framework | Flutter 3.x (Dart ≥ 3.4) |
-| State management | Riverpod 2.x |
-| Navigation | GoRouter 14.x |
-| Auth & database | Firebase Auth + Firestore |
+| Framework | Flutter (Dart ≥ 3.4) |
+| State management | Riverpod |
+| Navigation | GoRouter |
+| Auth & cloud sync | Firebase Auth (Google, email) + Cloud Firestore |
 | Local storage | Hive + SharedPreferences |
-| Notifications | flutter_local_notifications |
-| In-app purchase | in_app_purchase |
+| Notifications | flutter_local_notifications (with Done / Snooze actions) |
+| In-app purchase | in_app_purchase (one-time `momentum_pro_lifetime`) |
 | Crash reporting | Firebase Crashlytics |
-| Fonts | Google Fonts — Spectral |
+| Design | Custom dark theme (`lib/core/theme`): DM Sans, Spectral for the wordmark |
+| Showcase site | Plain HTML, CSS and JS in [`docs/`](docs/), served by GitHub Pages |
 
----
-
-## Features
-
-### Tasks
-- Create one-time tasks with effort level (low / medium / high) and optional reminder
-- Carry-over logic: uncompleted tasks roll into recovery on the next reset
-- Effort-weighted scoring within the 50-point task bucket
-
-### Routines
-- Recurring daily structures with planned start/end times
-- Multi-log support — log the same routine more than once a day
-- Duration and session history tracked
-
-### Daily Scoring (0–100)
-| Bucket | Points | Formula |
-|---|---|---|
-| Tasks | 50 | Effort-weighted: earned weight / total weight × 50 |
-| Routines | 40 | Completed routines / total × 40 |
-| Consistency | 10 | `min(streak, 7) / 7 × 10` |
-
-### Streaks
-- Increments when daily score ≥ 1 (at least one task or routine completed)
-- **Pause mechanics**: if a recovery task expires unresolved, streak is paused with a 3-day countdown
-- **Break**: if paused streak reaches 0 days remaining, streak resets to 0
-- **Unpause**: completing all pending recovery tasks immediately unpauses the streak
-
-### Recovery System
-- Tasks uncompleted at daily reset become recovery tasks (1-day window)
-- Recovery tasks expire at the next 2:30 AM reset if not completed
-- Expiry triggers streak pause; 3 ignored resets later → streak breaks
-
-### Daily Reset (2:30 AM)
-- Runs client-side on app open if the last reset was more than 24 hours ago
-- Archives the day's data into a `logs/{YYYY-MM-DD}` Firestore doc
-- Carries over pending tasks, updates streak, generates recovery tasks if needed
-
-### Other
-- Calendar view with daily log sheets
-- Period summaries (week / month / custom)
-- Data export as CSV or JSON
-- Push notifications (task reminders, routine prompts, recovery alerts)
-- Pro subscription (lifetime, via Google Play in-app purchase)
-- Account deletion with full data wipe
-
----
-
-## Project Structure
+### Project structure
 
 ```
 lib/
 ├── core/
-│   ├── models/          # Data models (TaskModel, RoutineModel, StreakData, etc.)
-│   ├── providers/       # Riverpod providers (app_providers.dart)
-│   ├── router/          # GoRouter config (app_router.dart)
-│   ├── services/        # Business logic services
-│   │   ├── auth_service.dart
-│   │   ├── daily_reset_service.dart
-│   │   ├── firestore_service.dart
-│   │   ├── hive_service.dart
-│   │   ├── notification_service.dart
-│   │   ├── purchase_service.dart
-│   │   └── sync_service.dart
-│   └── theme/           # AppColors, AppTextStyles
-│
-├── features/
-│   ├── about/           # About, Terms, Privacy, What is MOMENTUM, How to use
-│   ├── home/            # Today view
-│   ├── onboarding/      # Philosophy → Account → Permissions → Concepts → Complete
-│   ├── recovery/        # Recovery required, detail, feedback
-│   ├── routines/        # List, create, edit, detail
-│   ├── settings/        # Account, notifications, subscription, export, delete
-│   ├── splash/          # Smart routing on launch
-│   ├── states/          # Emergency skip, sick day, streak paused, no internet
-│   ├── stats/           # Streaks, scores, calendar, log sheet, period summary, insights
-│   └── tasks/           # Create, edit, detail, carry-over
-│
-└── shared/
-    └── widgets/         # AppButton, AppCard, AppTextField, nav bar, shell scaffold
+│   ├── models/      # TaskModel, RoutineModel, StreakData, …
+│   ├── providers/   # Riverpod providers, including the score
+│   ├── router/      # GoRouter config
+│   ├── services/    # auth, daily reset, Firestore, Hive, notifications, purchase, sync
+│   └── theme/       # AppColors, AppTextStyles, AppTheme
+├── features/        # about, checkin, home (Today), onboarding, recovery,
+│                    # routines, settings, splash, states, stats, tasks
+└── shared/widgets/  # buttons, cards, inputs, nav bar
+docs/                # showcase site + interactive prototype (GitHub Pages)
 ```
 
----
+### Getting started
 
-## Firebase Structure
-
-```
-users/{uid}/
-├── settings          — user preferences (reset time, notifications, isPro, etc.)
-├── tasks/{taskId}    — task documents (title, effort, status, carriedDays, etc.)
-├── routines/{id}     — routine documents with schedule
-├── logs/{YYYY-MM-DD} — archived daily log (score, tasks, routines, streakDay)
-├── streak            — current, longest, isPaused, daysRemaining, pauseReason
-└── recovery/{taskId} — pending recovery tasks
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Flutter SDK `>=3.4.0` — [install guide](https://docs.flutter.dev/get-started/install)
-- A Firebase project with **Auth**, **Firestore**, and **Crashlytics** enabled
-- Android Studio or Xcode for device/emulator
-
-### 1. Clone and install dependencies
+**Prerequisites:** the Flutter SDK, a Firebase project with Auth, Firestore and Crashlytics enabled, and an Android device or emulator.
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/sagarsirikonda/momentum.git
 cd momentum
 flutter pub get
 ```
 
-### 2. Firebase setup
+**Firebase setup**
 
-1. Go to [console.firebase.google.com](https://console.firebase.google.com) and create a project
-2. Enable **Authentication** — Google and Email/Password providers
-3. Enable **Cloud Firestore** in production mode
-4. Download `google-services.json` from Project Settings → Android app
-5. Place it at `android/app/google-services.json`
-6. For iOS, download `GoogleService-Info.plist` and place it at `ios/Runner/GoogleService-Info.plist`
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
+2. Enable **Authentication** with the Google and Email/Password providers.
+3. Enable **Cloud Firestore**.
+4. Download `google-services.json` for the Android app and place it at `android/app/google-services.json`.
 
-> These files are in `.gitignore` and must never be committed.
+> `google-services.json` is in `.gitignore` and must never be committed.
 
-### 3. Run the app
+**Run and build**
 
 ```bash
-# Debug
-flutter run
-
-# Release (Android)
-flutter build apk --release
-
-# Release (Android, one APK per CPU type — install app-arm64-v8a-release.apk on modern phones)
-flutter build apk --release --split-per-abi
-
-# Release (App Bundle for Play Store)
-flutter build appbundle --release
+flutter run                                   # debug
+flutter build apk --release --split-per-abi   # one APK per CPU type
+flutter build appbundle --release             # Play Store bundle
 ```
 
----
+The Pro purchase needs the `momentum_pro_lifetime` product set up in the Google Play Console.
 
-## Notifications
+### Showcase site
 
-Notifications are handled locally via `flutter_local_notifications`. No FCM server key required. The app schedules:
+The site in [`docs/`](docs/) is static and needs no build step. To preview it locally:
 
-- **Task reminders** — at the time set when creating/editing a task
-- **Routine prompts** — based on planned start times
-- **Recovery alerts** — triggered on app open when carry-over tasks exist
+```bash
+python -m http.server 8765 --directory docs
+```
 
-Notifications respect the user's quiet hours and enabled-days settings.
-
----
-
-## In-App Purchase
-
-The app uses a single one-time purchase product:
-
-- **Product ID**: `momentum_pro_lifetime`
-
-This must be configured in the Google Play Console (and App Store Connect for iOS) before purchases will work. The `PurchaseService` handles the purchase flow and writes `isPro: true` to Firestore on verified purchase.
+Then open `http://localhost:8765`. GitHub Pages serves it from the `main` branch, `/docs` folder.
 
 ---
 
-## Version
+## Project vision
 
-Current version: **3.0.0** (`pubspec.yaml`)
+Momentum is an exploration of a more human approach to productivity software.
+
+It's built on the belief that people need more than a place to store tasks. They need a way to remember what matters, understand how their time is spent, and return to their intentions when life interrupts.
+
+<p align="center"><b>Remember. Reflect. Resume.</b></p>
