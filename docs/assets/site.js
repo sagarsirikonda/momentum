@@ -21,7 +21,7 @@
     btn.addEventListener('click', () => {
       const to = btn.dataset.go;
       if (!btn.classList.contains('try')) document.getElementById('try').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      frame && frame.contentWindow.postMessage({ type: 'momentum:go', to }, location.origin);
+      frame && frame.contentWindow.postMessage({ type: 'momentum:go', to }, location.origin === 'null' ? '*' : location.origin);
     });
   });
 
