@@ -122,7 +122,7 @@ The score is a reflection of the day, not an arbitrary point value attached to e
 
 ### Calendar and records
 
-Review your activity through the calendar, daily details, period summaries and a year of activity. **Insights** (Pro, a one-time purchase) adds your score trend, best days and routine reliability.
+Review your activity through the calendar, daily details, period summaries and a year of activity. **Insights** (Pro, unlocked for everyone during the beta; later a one-time purchase) adds your score trend, best days and routine reliability.
 
 The aim is to help you recognise patterns, not just chase a higher number.
 
