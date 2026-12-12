@@ -34,7 +34,7 @@ class UserSettings {
     this.notificationStartMinute = 30,
     this.notificationEndHour = 0,
     this.notificationEndMinute = 30,
-    this.notificationDays = const {1, 2, 3, 4, 5},
+    this.notificationDays = const {1, 2, 3, 4, 5, 6, 7},
     this.notificationTiming = NotificationTiming.scheduledTime,
     this.notificationTone = NotificationTone.neutral,
     this.taskReminders = true,
@@ -78,7 +78,7 @@ class UserSettings {
         notificationDays: d['notificationDays'] != null
             ? Set<int>.from(
                 (d['notificationDays'] as List<dynamic>).cast<int>())
-            : const {1, 2, 3, 4, 5},
+            : const {1, 2, 3, 4, 5, 6, 7},
         notificationTiming: d['notificationTiming'] != null
             ? NotificationTiming.values
                 .byName(d['notificationTiming'] as String)

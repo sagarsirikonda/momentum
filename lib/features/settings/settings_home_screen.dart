@@ -21,6 +21,13 @@ class SettingsHomeScreen extends ConsumerStatefulWidget {
 class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
   bool _syncing = false;
 
+  /// "Continue without account": no email, and nothing to sign back into.
+  bool get _isGuest {
+    final user = ref.read(currentUserProvider).value;
+    final email = user?.email;
+    return user == null || user.isAnonymous || email == null || email.isEmpty;
+  }
+
   Future<void> _signOut() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -32,7 +39,10 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
         ),
         title: Text('Sign out', style: AppTextStyles.headingSmall),
         content: Text(
-          'You will need to sign in again to access your data.',
+          _isGuest
+              ? 'You\'re using Momentum without an account, so this deletes '
+                  'everything on this phone. It can\'t be brought back.'
+              : 'You will need to sign in again to access your data.',
           style:
               AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
         ),
@@ -130,6 +140,7 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(currentUserProvider); // _isGuest reads it; rebuild when it loads
     return ScaffoldWithNav(
       showNav: false,
       child: SafeArea(
@@ -144,11 +155,10 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                   Text('Account', style: AppTextStyles.displayMedium),
                   const SizedBox(height: 4),
                   Builder(builder: (_) {
-                    final user = ref.watch(currentUserProvider).value;
-                    final email = user?.email;
-                    final label = email != null
-                        ? 'Signed in as $email'
-                        : 'Guest account';
+                    ref.watch(currentUserProvider);
+                    final label = _isGuest
+                        ? 'Guest account'
+                        : 'Signed in as ${ref.read(currentUserProvider).value!.email}';
                     return Text(
                       label,
                       style: AppTextStyles.bodyMedium
@@ -218,6 +228,19 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                   ),
                   const SizedBox(height: 32),
                   // ── Sync ──────────────────────────────────────────────────
+                  // A guest account can't be signed back into, so a cloud
+                  // copy could never be restored: say where the data lives.
+                  if (_isGuest)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Text(
+                        'Without an account, your data is kept only on this phone.',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.caption
+                            .copyWith(color: AppColors.textSecondary),
+                      ),
+                    )
+                  else
                   Center(
                     child: Column(
                       children: [
