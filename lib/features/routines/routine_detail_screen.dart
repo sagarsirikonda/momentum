@@ -8,6 +8,7 @@ import '../../core/models/routine_model.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/momentum_day.dart';
 import '../../shared/widgets/app_button.dart';
 
 class RoutineDetailScreen extends ConsumerWidget {
@@ -51,21 +52,19 @@ class RoutineDetailScreen extends ConsumerWidget {
       );
     }
 
-    final today = DateTime.now();
-    final todayLog = routine.recentLogs.where((l) {
-      return l.date.year == today.year &&
-          l.date.month == today.month &&
-          l.date.day == today.day;
-    }).firstOrNull;
+    final today = momentumToday();
+    bool onDay(RoutineLog l, DateTime d) {
+      final ld = momentumDayOf(l.date);
+      return ld.year == d.year && ld.month == d.month && ld.day == d.day;
+    }
+
+    final todayLog =
+        routine.recentLogs.where((l) => onDay(l, today)).firstOrNull;
 
     // Last 5 days (yesterday and before)
     final last5 = List.generate(5, (i) {
-      final d = today.subtract(Duration(days: i + 1));
-      final log = routine.recentLogs.where((l) {
-        return l.date.year == d.year &&
-            l.date.month == d.month &&
-            l.date.day == d.day;
-      }).firstOrNull;
+      final d = DateTime(today.year, today.month, today.day - (i + 1));
+      final log = routine.recentLogs.where((l) => onDay(l, d)).firstOrNull;
       return (date: d, log: log);
     });
 

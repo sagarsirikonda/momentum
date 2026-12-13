@@ -8,6 +8,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import 'score_colors.dart';
+import '../../core/utils/momentum_day.dart';
 import '../../shared/widgets/app_card.dart';
 
 /// GitHub-style grid of one calendar year: one column per week (Mon–Sun),
@@ -59,7 +60,7 @@ class _YearHeatmapState extends ConsumerState<YearHeatmap> {
   /// Keep the current week in view (otherwise the grid would open on January).
   void _scrollToToday() {
     if (!mounted || !_scroll.hasClients) return;
-    final now = DateTime.now();
+    final now = momentumToday();
     if (_year != now.year) {
       _scroll.jumpTo(0);
       return;
@@ -88,8 +89,8 @@ class _YearHeatmapState extends ConsumerState<YearHeatmap> {
   @override
   Widget build(BuildContext context) {
     final logs = ref.watch(dailyLogsProvider);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = momentumToday();
+    final now = today;
     final start = _gridStart(_year);
     final weeks = _weekCount(_year);
 

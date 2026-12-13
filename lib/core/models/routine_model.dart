@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../utils/momentum_day.dart';
+
 @immutable
 class TimeOfDayModel {
   final int hour;
@@ -86,7 +88,7 @@ class RoutineModel {
 
   bool get isArchived => archivedAt != null;
 
-  bool isActiveToday() => activeDays.contains(DateTime.now().weekday);
+  bool isActiveToday() => activeDays.contains(momentumToday().weekday);
 
   int get totalMinutes => durationHours * 60 + durationMinutes;
 

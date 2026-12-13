@@ -7,6 +7,7 @@ import '../../core/models/task_model.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/momentum_day.dart';
 import '../../shared/widgets/app_components.dart';
 
 /// What happened on one day: score, tasks (done / not done) and routines
@@ -76,7 +77,7 @@ class DayDetails extends ConsumerWidget {
     );
   }
 
-  static bool _isToday(DateTime d) => DateUtils.isSameDay(d, DateTime.now());
+  static bool _isToday(DateTime d) => DateUtils.isSameDay(d, momentumToday());
 
   _Day? _past(WidgetRef ref) {
     final log =
@@ -88,8 +89,6 @@ class DayDetails extends ConsumerWidget {
   _Day _today(WidgetRef ref) {
     final tasks = ref.watch(todayTasksProvider);
     final scheduled = ref.watch(todayRoutinesProvider).map((r) => r.id).toSet();
-    final now = DateTime.now();
-
     // Today's routines, plus any other routine that was logged today.
     final routines = ref
         .watch(routinesProvider)
@@ -98,7 +97,7 @@ class DayDetails extends ConsumerWidget {
               name: r.name,
               plannedMinutes: r.totalMinutes,
               sessions: r.recentLogs
-                  .where((l) => DateUtils.isSameDay(l.date, now))
+                  .where((l) => happenedMomentumToday(l.date))
                   .toList(),
             ))
         .where((r) => scheduled.contains(r.id) || r.sessions.isNotEmpty)

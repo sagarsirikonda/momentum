@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_components.dart';
+import '../../core/utils/momentum_day.dart';
 
 /// Shown once on the first open after a daily reset: a calm summary of
 /// yesterday (or of the time away), carried-over tasks with what to do with
@@ -59,9 +60,11 @@ class CheckinScreen extends ConsumerWidget {
         ('Streak', streakText),
       ];
     } else {
-      final yLog = logs[_dayKey.format(now.subtract(const Duration(days: 1)))];
+      final day = momentumToday(now);
+      final yLog =
+          logs[_dayKey.format(DateTime(day.year, day.month, day.day - 1))];
       title = _greeting(now);
-      subtitle = DateFormat('EEEE, d MMMM').format(now);
+      subtitle = DateFormat('EEEE, d MMMM').format(momentumToday(now));
       summaryLabel = 'Yesterday';
       summary = [
         ('Score', '${yLog?.score ?? 0} / 100'),
@@ -329,7 +332,7 @@ class _CarriedRow extends ConsumerWidget {
   }
 
   Future<void> _moveToDate(BuildContext context, WidgetRef ref) async {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = momentumToday();
     final picked = await showDatePicker(
       context: context,
       initialDate: today.add(const Duration(days: 1)),

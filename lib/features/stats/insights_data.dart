@@ -5,6 +5,7 @@ import '../../core/models/daily_log_model.dart';
 import '../../core/models/recovery_task_model.dart';
 import '../../core/models/repeat_template_model.dart';
 import '../../core/models/routine_model.dart';
+import '../../core/utils/momentum_day.dart';
 import '../../core/models/task_model.dart';
 
 /// Everything the Insights screen shows, worked out from data the app already
@@ -124,7 +125,7 @@ class InsightsData {
     required int longestStreakEver,
     DateTime? now,
   }) {
-    final today = _d(now ?? DateTime.now());
+    final today = _d(now ?? momentumToday());
     final end = _add(today, -1);
     final start = _add(end, -(days - 1));
     final dates = [for (var i = 0; i < days; i++) _add(start, i)];

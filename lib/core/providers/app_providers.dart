@@ -13,6 +13,7 @@ import '../models/task_model.dart';
 import '../models/user_settings_model.dart';
 import '../services/hive_service.dart';
 import '../services/notification_service.dart';
+import '../utils/momentum_day.dart';
 
 // ── SharedPreferences (injected from main) ───────────────────────────────────
 
@@ -204,7 +205,7 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
   }
 
   List<TaskModel> _todayTasks() {
-    final today = DateTime.now();
+    final today = momentumToday();
     return state.where((t) {
       if (t.addedToday) return true;
       if (t.scheduledDate != null) {
@@ -335,7 +336,7 @@ final tasksProvider =
 
 final todayTasksProvider = Provider<List<TaskModel>>((ref) {
   final tasks = ref.watch(tasksProvider);
-  final today = DateTime.now();
+  final today = momentumToday();
   return tasks.where((t) {
     if (t.addedToday) return true;
     if (t.scheduledDate != null) {
@@ -388,8 +389,7 @@ RoutineModel? archivedRoutineNamed(String name) {
 
 final upcomingTasksProvider = Provider<List<TaskModel>>((ref) {
   final tasks = ref.watch(tasksProvider);
-  final today = DateTime.now();
-  final todayKey = DateTime(today.year, today.month, today.day);
+  final todayKey = momentumToday();
   return tasks
       .where((t) =>
           t.scheduledDate != null &&
@@ -508,11 +508,12 @@ class StreakNotifier extends StateNotifier<StreakData> {
       : super(HiveService.instance.getStreak() ?? const StreakData());
 
   Future<void> markActiveToday() async {
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final today = momentumTodayKey();
     if (state.lastActiveDate == today) return;
 
+    final t = momentumToday();
     final yesterday = DateFormat('yyyy-MM-dd')
-        .format(DateTime.now().subtract(const Duration(days: 1)));
+        .format(DateTime(t.year, t.month, t.day - 1));
 
     final int newCurrent =
         state.lastActiveDate == yesterday ? state.current + 1 : 1;
@@ -558,12 +559,12 @@ class StreakNotifier extends StateNotifier<StreakData> {
   }
 
   Future<void> revokeToday() async {
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final today = momentumTodayKey();
     if (state.lastActiveDate != today) return;
     final newCurrent = (state.current - 1).clamp(0, 999);
+    final t = momentumToday();
     final String? newLastActive = newCurrent > 0
-        ? DateFormat('yyyy-MM-dd')
-            .format(DateTime.now().subtract(const Duration(days: 1)))
+        ? DateFormat('yyyy-MM-dd').format(DateTime(t.year, t.month, t.day - 1))
         : null;
     final newState = StreakData(
       current: newCurrent,
@@ -579,7 +580,7 @@ class StreakNotifier extends StateNotifier<StreakData> {
 }
 
 final todayRoutinesProvider = Provider<List<RoutineModel>>((ref) {
-  final today = DateTime.now().weekday; // 1=Mon..7=Sun
+  final today = momentumToday().weekday; // 1=Mon..7=Sun
   return ref
       .watch(routinesProvider)
       .where((r) => r.activeDays.contains(today))
@@ -646,14 +647,10 @@ final scoreProvider = Provider<ScoreState>((ref) {
   // Routines: 40 pts max
   int routinesPoints = 0;
   if (routines.isNotEmpty) {
-    final now = DateTime.now();
     double totalScore = 0;
     for (final r in routines) {
       final loggedMins = r.recentLogs
-          .where((l) =>
-              l.date.year == now.year &&
-              l.date.month == now.month &&
-              l.date.day == now.day)
+          .where((l) => happenedMomentumToday(l.date))
           .fold(0, (sum, l) => sum + l.minutesLogged);
       final planned = r.totalMinutes;
       final pct =
@@ -671,12 +668,12 @@ final scoreProvider = Provider<ScoreState>((ref) {
       activityPoints > 0 ? (streak.current.clamp(0, 7) / 7.0 * 10).round() : 0;
 
   // Recovery bonus: points per completed task today, capped at 5
-  final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  final todayStr = momentumTodayKey();
   final rawRecovery = recoveryTasks
       .where((t) =>
           t.status == RecoveryStatus.completed &&
           t.completedAt != null &&
-          DateFormat('yyyy-MM-dd').format(t.completedAt!) == todayStr)
+          momentumTodayKey(t.completedAt!) == todayStr)
       .fold(0, (sum, t) => sum + t.points);
   final recoveryPoints = rawRecovery.clamp(0, 5);
 
@@ -771,11 +768,11 @@ final activeRecoveryTasksProvider = Provider<List<RecoveryTask>>((ref) {
 
 /// Pending tasks + tasks completed today — shown in Today view until daily reset.
 final visibleRecoveryTasksProvider = Provider<List<RecoveryTask>>((ref) {
-  final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  final today = momentumTodayKey();
   return ref.watch(recoveryTasksProvider).where((t) {
     if (t.status == RecoveryStatus.pending) return true;
     if (t.status == RecoveryStatus.completed && t.completedAt != null) {
-      return DateFormat('yyyy-MM-dd').format(t.completedAt!) == today;
+      return momentumTodayKey(t.completedAt!) == today;
     }
     return false;
   }).toList();
@@ -855,15 +852,14 @@ final repeatTemplatesProvider =
 
 // Tracks today's suggestion decisions reactively so the UI updates immediately.
 final todaySuggestionStateProvider = StateProvider<Map<String, String>>((ref) {
-  final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-  return HiveService.instance.getSuggestionState(today);
+  return HiveService.instance.getSuggestionState(momentumTodayKey());
 });
 
 // Templates that match today's weekday and have not yet been acted on.
 final pendingSuggestionsProvider = Provider<List<RepeatTemplate>>((ref) {
   final templates = ref.watch(repeatTemplatesProvider);
   final state = ref.watch(todaySuggestionStateProvider);
-  final weekday = DateTime.now().weekday;
+  final weekday = momentumToday().weekday;
   return templates.where((t) {
     if (t.isPaused) return false;
     if (!t.matchesWeekday(weekday)) return false;

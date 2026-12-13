@@ -10,6 +10,7 @@ import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_components.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
+import '../../core/utils/momentum_day.dart';
 import 'year_heatmap.dart';
 
 class RecordHistoryScreen extends ConsumerWidget {
@@ -80,11 +81,10 @@ class RecordHistoryScreen extends ConsumerWidget {
 
   /// Asks for a start/end date, then opens the summary for that range.
   Future<void> _pickCustomRange(BuildContext context) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = momentumToday();
     final picked = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(now.year - 5),
+      firstDate: DateTime(today.year - 5),
       lastDate: today,
       initialDateRange: DateTimeRange(
         start: today.subtract(const Duration(days: 6)),
@@ -212,8 +212,7 @@ class _RangeItem {
 
   /// The dates this range covers, shown quietly on the right.
   String get hint {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = momentumToday();
     final monday = today.subtract(Duration(days: today.weekday - 1));
     String span(DateTime a, DateTime b) => a.month == b.month
         ? '${a.day} – ${DateFormat('d MMM').format(b)}'

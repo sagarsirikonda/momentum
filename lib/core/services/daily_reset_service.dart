@@ -11,6 +11,7 @@ import '../models/user_settings_model.dart';
 import 'hive_service.dart';
 import 'notification_service.dart';
 import 'recovery_engine.dart';
+import '../utils/momentum_day.dart';
 
 class DailyResetService {
   DailyResetService._();
@@ -117,10 +118,13 @@ class DailyResetService {
         .toList();
 
     final logRoutines = closingDayRoutines.map((r) {
+      // A session logged after midnight but before the reset (12:39 AM)
+      // belongs to the closing day.
       final todaySessions = r.recentLogs.where((l) {
-        return l.date.year == closingDate.year &&
-            l.date.month == closingDate.month &&
-            l.date.day == closingDate.day;
+        final d = momentumDayOf(l.date);
+        return d.year == closingDate.year &&
+            d.month == closingDate.month &&
+            d.day == closingDate.day;
       }).toList();
       return DailyLogRoutine(
         id: r.id,

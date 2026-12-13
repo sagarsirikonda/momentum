@@ -21,6 +21,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_components.dart';
+import '../../core/utils/momentum_day.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
 
 class TodayViewScreen extends ConsumerStatefulWidget {
@@ -179,7 +180,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
       // pop up on every fresh start). They stay in the "Suggested for today"
       // section on Today the rest of the day.
       const sheetDayKey = 'suggestions_sheet_day';
-      final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      final todayKey = momentumTodayKey();
       final suggestions = ref.read(pendingSuggestionsProvider);
       if (suggestions.isNotEmpty &&
           prefs.getString(sheetDayKey) != todayKey &&
@@ -197,7 +198,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   // ── Suggestion helpers ────────────────────────────────────────────────────
 
   Future<void> _acceptSuggestion(RepeatTemplate template) async {
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final today = momentumTodayKey();
     final now = DateTime.now();
 
     // Same name already on today's list → don't add a second copy. Record the
@@ -255,7 +256,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   }
 
   Future<void> _skipSuggestion(RepeatTemplate template) async {
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final today = momentumTodayKey();
     final newSkips = template.consecutiveSkips + 1;
 
     await HiveService.instance
@@ -343,7 +344,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
         tasks.where((t) => t.status != TaskStatus.completed).length;
     final now = DateTime.now();
     final routinesLogged = routines
-        .where((r) => r.recentLogs.any((l) => DateUtils.isSameDay(l.date, now)))
+        .where((r) => r.recentLogs.any((l) => happenedMomentumToday(l.date)))
         .length;
 
     // One flat list of sections; spacing between groups is uniform.
@@ -643,7 +644,9 @@ class _TodayHeader extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                DateFormat('EEE, d MMM').format(now),
+                // The Momentum day: after midnight it's still yesterday
+                // until the 2:30 AM reset.
+                DateFormat('EEE, d MMM').format(momentumToday(now)),
                 style: AppTextStyles.bodyMedium
                     .copyWith(color: AppColors.textSecondary),
               ),
@@ -1156,12 +1159,8 @@ class _RoutineCardState extends ConsumerState<_RoutineCard> {
   bool _showLogForm = false;
 
   List<RoutineLog> _todayLogs() {
-    final now = DateTime.now();
     return widget.routine.recentLogs
-        .where((l) =>
-            l.date.year == now.year &&
-            l.date.month == now.month &&
-            l.date.day == now.day)
+        .where((l) => happenedMomentumToday(l.date))
         .toList();
   }
 

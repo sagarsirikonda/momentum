@@ -8,11 +8,11 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../core/utils/momentum_day.dart';
 import '../../shared/widgets/app_card.dart';
 
 final _fmt = DateFormat('yyyy-MM-dd');
 
-DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
 DateTime _addDays(DateTime d, int days) =>
     DateTime(d.year, d.month, d.day + days);
@@ -57,7 +57,7 @@ class _Period {
 }
 
 _Period _resolvePeriod(String range, String? customStart, String? customEnd) {
-  final today = _day(DateTime.now());
+  final today = momentumToday();
 
   switch (range) {
     case 'custom':
@@ -250,7 +250,7 @@ class _SummaryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = _day(DateTime.now());
+    final today = momentumToday();
     final byDate = {for (final l in logs) l.date: l};
 
     // A day's log is written at the daily reset, so today (and anything after)

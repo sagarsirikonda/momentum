@@ -8,6 +8,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
 import 'day_details.dart';
 import 'score_colors.dart';
+import '../../core/utils/momentum_day.dart';
 import '../../shared/widgets/app_card.dart';
 
 /// Month view where each day is shaded by its score, with the selected day's
@@ -22,11 +23,11 @@ class CalendarScreen extends ConsumerStatefulWidget {
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   static final _key = DateFormat('yyyy-MM-dd');
 
-  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
-  DateTime? _selected = DateUtils.dateOnly(DateTime.now());
+  DateTime _month = DateTime(momentumToday().year, momentumToday().month);
+  DateTime? _selected = momentumToday();
 
   bool get _isCurrentMonth {
-    final now = DateTime.now();
+    final now = momentumToday();
     return _month.year == now.year && _month.month == now.month;
   }
 
@@ -34,7 +35,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     setState(() {
       _month = DateTime(_month.year, _month.month + delta);
       // Today stays selected on the current month; elsewhere pick a day.
-      _selected = _isCurrentMonth ? DateUtils.dateOnly(DateTime.now()) : null;
+      _selected = _isCurrentMonth ? momentumToday() : null;
     });
   }
 
@@ -52,7 +53,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Widget build(BuildContext context) {
     final logs = ref.watch(dailyLogsProvider);
     final todayScore = ref.watch(scoreProvider).today;
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = momentumToday();
 
     // Score per day: saved logs, plus today's live score once it's above 0
     // (today's log is only written at the daily reset).

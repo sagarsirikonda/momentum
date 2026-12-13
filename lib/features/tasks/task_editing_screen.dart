@@ -11,6 +11,7 @@ import '../../core/services/notification_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../core/utils/momentum_day.dart';
 import '../../shared/widgets/app_text_field.dart';
 
 class TaskEditingScreen extends ConsumerStatefulWidget {
@@ -73,9 +74,8 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
   }
 
   Future<void> _pickScheduledDate() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
+    final today = momentumToday();
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
     // Today is selectable so an accidental "Add to today" untick can be undone.
     // initialDate must not be before firstDate, so clamp older dates.
     final current = _scheduledDate;
@@ -85,7 +85,7 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
       context: context,
       initialDate: initial,
       firstDate: today,
-      lastDate: DateTime(now.year + 2),
+      lastDate: DateTime(today.year + 2),
       builder: (context, child) => _datePickerTheme(context, child),
     );
     if (picked == null) return;
@@ -116,7 +116,7 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
       return DateTime(
           now.year, now.month, now.day, _reminderTime!.hour, _reminderTime!.minute);
     } else {
-      final base = _scheduledDate ?? DateTime(now.year, now.month, now.day + 1);
+      final base = _scheduledDate ?? momentumTomorrow();
       return DateTime(base.year, base.month, base.day,
           _reminderTime!.hour, _reminderTime!.minute);
     }
@@ -130,9 +130,9 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
     // renaming a today task, or moving a task onto today. Saving an already
     // existing (older) duplicate unchanged stays allowed.
     final todayTasks = ref.read(todayTasksProvider);
-    final now = DateTime.now();
     final willBeToday = _addToday ||
-        (_scheduledDate != null && DateUtils.isSameDay(_scheduledDate, now));
+        (_scheduledDate != null &&
+            DateUtils.isSameDay(_scheduledDate, momentumToday()));
     final wasTodaySameName = todayTasks.any((t) => t.id == original.id) &&
         normalizeTaskTitle(original.title) == normalizeTaskTitle(title);
     if (willBeToday &&
@@ -201,7 +201,7 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
             reminderMinute: _reminderTime?.minute,
           );
           await ref.read(repeatTemplatesProvider.notifier).addTemplate(template);
-          final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+          final today = momentumTodayKey();
           await HiveService.instance
               .saveSuggestionDecision(today, templateId, 'accepted');
           ref.read(todaySuggestionStateProvider.notifier).update(
@@ -406,9 +406,8 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
                     label: 'Tomorrow',
                     selected: !_addToday && _isTomorrow(_scheduledDate),
                     onTap: () => setState(() {
-                      final n = DateTime.now();
                       _addToday = false;
-                      _scheduledDate = DateTime(n.year, n.month, n.day + 1);
+                      _scheduledDate = momentumTomorrow();
                     }),
                   ),
                   _ChoicePill(
@@ -829,8 +828,7 @@ class _WeekdayPicker extends StatelessWidget {
 
 bool _isTomorrow(DateTime? d) {
   if (d == null) return false;
-  final n = DateTime.now();
-  return DateUtils.isSameDay(d, DateTime(n.year, n.month, n.day + 1));
+  return DateUtils.isSameDay(d, momentumTomorrow());
 }
 
 class _ChoicePill extends StatelessWidget {
