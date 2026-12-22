@@ -11,10 +11,10 @@ class RecoveryEngine {
     required int level,
     required Set<String> excludeTemplateIds,
   }) {
-    final pool = RecoveryTaskLibrary.forLevel(level)
-        .where((t) => !excludeTemplateIds.contains(t.id))
-        .toList()
-      ..shuffle();
+    final all = RecoveryTaskLibrary.forLevel(level);
+    final fresh = all.where((t) => !excludeTemplateIds.contains(t.id)).toList();
+    // Every template at this level in use? Reuse one rather than assign none.
+    final pool = (fresh.isNotEmpty ? fresh : [...all])..shuffle();
     return pool.take(1).toList();
   }
 }

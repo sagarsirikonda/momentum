@@ -12,6 +12,7 @@ import '../models/streak_model.dart';
 import '../models/task_model.dart';
 import '../models/user_settings_model.dart';
 import '../services/hive_service.dart';
+import '../services/home_widget_service.dart';
 import '../services/notification_service.dart';
 import '../utils/momentum_day.dart';
 
@@ -189,8 +190,8 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
     if (!_active || state.any((t) => t.id == task.id)) return;
     await addTask(task);
     final reminder = task.reminderAt;
-    if ((task.status == TaskStatus.pending ||
-            task.status == TaskStatus.carriedOver) &&
+    // Carried-over tasks don't remind; only today's pending ones do.
+    if (task.status == TaskStatus.pending &&
         reminder != null &&
         reminder.isAfter(DateTime.now())) {
       await NotificationService.instance.scheduleTaskReminder(
@@ -306,10 +307,11 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
     final reminder = old == null
         ? null
         : DateTime(now.year, now.month, now.day, old.hour, old.minute);
+    // Keeps its carried-day count: if it isn't done today, the reset counts
+    // another carried day instead of starting over at day 1.
     final updated = task.copyWith(
       status: TaskStatus.pending,
       addedToday: true,
-      clearCarriedDays: true,
       clearScheduledDate: true,
       reminderAt: reminder,
       clearReminderAt: reminder == null,
@@ -866,4 +868,26 @@ final pendingSuggestionsProvider = Provider<List<RepeatTemplate>>((ref) {
     if (state.containsKey(t.id)) return false;
     return true;
   }).toList();
+});
+
+// ── Home screen widgets ───────────────────────────────────────────────────────
+
+/// Keeps the Android home screen widgets in sync. Watched once by MomentumApp;
+/// any change to today's tasks, routines, streak or score re-writes the
+/// widget snapshot (see HomeWidgetService).
+final homeWidgetSyncProvider = Provider<void>((ref) {
+  final user =
+      ref.watch(currentUserProvider).value ?? FirebaseAuth.instance.currentUser;
+  final score = ref.watch(scoreProvider);
+  HomeWidgetService.instance.schedule(WidgetSnapshotInput(
+    signedIn: user != null,
+    todayTasks: ref.watch(todayTasksProvider),
+    todayRoutines: ref.watch(todayRoutinesProvider),
+    allRoutines: ref.watch(routinesProvider),
+    carriedCount: ref.watch(carriedOverTasksProvider).length,
+    settings: ref.watch(userSettingsProvider),
+    streak: ref.watch(streakProvider),
+    routinesPoints: score.routinesPoints,
+    recoveryPoints: score.recoveryPoints,
+  ));
 });

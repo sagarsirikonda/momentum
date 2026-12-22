@@ -185,15 +185,18 @@ class DailyResetService {
     // Process carried-over tasks: advance counter, manage per-task recovery, delete at day 3
     final allRecovery = HiveService.instance.getRecoveryTasks();
     final todayStr = DateFormat('yyyy-MM-dd').format(resetDateTime);
-    // Shared across every task in this reset (and updated as templates are
-    // assigned) so two carried-over tasks never receive the same template.
-    final usedTemplateIds = allRecovery.map((t) => t.templateId).toSet();
+    // Templates of recovery tasks still pending, so one task never gets the
+    // same template twice at once. Updated as this reset assigns more. (It
+    // used to hold every template ever given, finished ones too, so once a
+    // level's templates had all been used, that level stopped assigning.)
+    final usedTemplateIds = allRecovery
+        .where((r) => r.status == RecoveryStatus.pending)
+        .map((r) => r.templateId)
+        .toSet();
 
-    for (final task in tasks) {
-      if (task.status != TaskStatus.carriedOver) continue;
-      final days = task.carriedDays ?? 1;
-
-      // Any existing pending recovery task linked to this source task
+    // One more carried day for a task that was already carried over:
+    // its recovery task steps up a level, and after day 3 the task is removed.
+    Future<void> advanceCarried(TaskModel task, int days) async {
       final existingRecovery = allRecovery
           .where((r) =>
               r.sourceTaskId == task.id && r.status == RecoveryStatus.pending)
@@ -213,41 +216,51 @@ class DailyResetService {
         );
       }
 
+      await NotificationService.instance.cancelTaskReminder(task.id);
       if (days >= 3) {
         // Task dies after 3 carried days — its Level 3 recovery task remains
         await HiveService.instance.deleteTask(task.id);
       } else {
-        final updated = task.copyWith(
+        // A carried-over task waits quietly: no reminder. It keeps its time
+        // of day, so "Add to today" can bring the reminder back.
+        await HiveService.instance.saveTask(task.copyWith(
+          status: TaskStatus.carriedOver,
+          addedToday: false,
+          clearScheduledDate: true,
           carriedDays: days + 1,
           reminderAt: _onNewDay(task.reminderAt, resetDateTime),
-        );
-        await HiveService.instance.saveTask(updated);
-        if (updated.reminderAt != null) {
-          await NotificationService.instance.scheduleTaskReminder(updated, settings);
-        }
+        ));
       }
+    }
+
+    for (final task in tasks) {
+      if (task.status != TaskStatus.carriedOver) continue;
+      await advanceCarried(task, task.carriedDays ?? 1);
     }
 
     // Process closing-day tasks
     for (final task in closingDayTasks) {
       if (task.status == TaskStatus.completed) {
-        await HiveService.instance
-            .saveTask(task.copyWith(addedToday: false));
+        await HiveService.instance.saveTask(
+            task.copyWith(addedToday: false, clearCarriedDays: true));
       } else if (task.status == TaskStatus.pending) {
-        // First carry: the reminder moves to the same time on the new day
-        // (it used to keep yesterday's time, so it never fired again).
-        final carried = task.copyWith(
+        final carriedBefore = task.carriedDays;
+        if (carriedBefore != null) {
+          // A carried-over task added to today and not done: it keeps its
+          // count, as if it had stayed in carried over.
+          await advanceCarried(task, carriedBefore);
+          continue;
+        }
+        // First carry. No reminder while it waits in carried over; it keeps
+        // its time of day for "Add to today".
+        await NotificationService.instance.cancelTaskReminder(task.id);
+        await HiveService.instance.saveTask(task.copyWith(
           status: TaskStatus.carriedOver,
           addedToday: false,
           clearScheduledDate: true,
           carriedDays: 1,
           reminderAt: _onNewDay(task.reminderAt, resetDateTime),
-        );
-        await HiveService.instance.saveTask(carried);
-        if (carried.reminderAt != null) {
-          await NotificationService.instance
-              .scheduleTaskReminder(carried, settings);
-        }
+        ));
       }
     }
 

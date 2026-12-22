@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home screen widget picker names and descriptions -->
+    <string name="widget_today_label">Momentum · Today</string>
+    <string name="widget_today_desc">Today\'s tasks. Tick them off here. Make it taller to see your routines too.</string>
+    <string name="widget_next_up_label">Momentum · Next up</string>
+    <string name="widget_next_up_desc">Your next timed task, with a Done button.</string>
+    <string name="widget_score_label">Momentum · Score</string>
+    <string name="widget_score_desc">Today\'s score and your streak.</string>
+    <string name="widget_quick_add_label">Momentum · Quick add</string>
+    <string name="widget_quick_add_desc">Add a task for today in one tap.</string>
+</resources>

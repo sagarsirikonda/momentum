@@ -70,7 +70,13 @@ Future<void> _handleTaskAction(NotificationResponse response) async {
   final taskId = data['taskId'] as String?;
   if (taskId == null) return;
   final title = data['title'] as String? ?? '';
+  await queueTaskAction(taskId, title, action!);
+}
 
+/// Done / Snooze from outside the app (a reminder button or a home screen
+/// widget): clears the task's reminders and queues the action for the app.
+/// Safe to call from a background isolate.
+Future<void> queueTaskAction(String taskId, String title, String action) async {
   final plugin = FlutterLocalNotificationsPlugin();
   await plugin.initialize(
     const InitializationSettings(
@@ -95,7 +101,7 @@ Future<void> _handleTaskAction(NotificationResponse response) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
   final queue = prefs.getStringList(_pendingActionsKey) ?? <String>[];
-  queue.add(jsonEncode(PendingTaskAction(taskId, action!, at).toJson()));
+  queue.add(jsonEncode(PendingTaskAction(taskId, action, at).toJson()));
   await prefs.setStringList(_pendingActionsKey, queue);
 
   // App running? Tell it to apply the action now.

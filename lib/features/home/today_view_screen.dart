@@ -12,6 +12,7 @@ import '../../core/models/task_model.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/daily_reset_service.dart';
 import '../../core/services/hive_service.dart';
+import '../../core/services/home_widget_service.dart';
 import '../../core/services/last_visit_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/purchase_service.dart';
@@ -78,6 +79,7 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
   void dispose() {
     NotificationService.onOpenApp = null;
     NotificationService.onPendingActions = null;
+    HomeWidgetLinks.detach(_openFromWidget);
     _lifecycle?.dispose();
     super.dispose();
   }
@@ -192,6 +194,32 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
       }
     } catch (e, stack) {
       debugPrint('_checkReset failed: $e\n$stack');
+    }
+
+    // Startup is done: act on a pending home screen widget tap (and any
+    // later ones while the app is open).
+    if (mounted) HomeWidgetLinks.attach(_openFromWidget);
+  }
+
+  /// Opens the screen a home screen widget tap points at (momentum://…).
+  void _openFromWidget(Uri uri) {
+    if (!mounted) return;
+    final id = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+    switch (uri.host) {
+      case 'add':
+        context.go('/home');
+        context.push('/tasks/create');
+      case 'task':
+        context.go('/home');
+        if (id != null) context.push('/tasks/$id');
+      case 'routine':
+        // Expanding the card opens its log form when not yet logged today.
+        context.go('/home');
+        if (id != null) {
+          ref.read(expandedRoutineIdProvider.notifier).state = id;
+        }
+      default:
+        context.go('/home');
     }
   }
 

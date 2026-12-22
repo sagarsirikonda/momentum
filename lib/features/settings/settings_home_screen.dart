@@ -282,7 +282,7 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                   const SizedBox(height: 24),
                   Center(
                     child: Text(
-                      '3.0.0',
+                      '3.1.0',
                       style: AppTextStyles.caption,
                     ),
                   ),

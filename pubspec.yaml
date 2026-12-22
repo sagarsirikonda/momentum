@@ -1,7 +1,7 @@
 name: momentum
 description: A production-ready habit and routine tracker.
 publish_to: 'none'
-version: 3.0.0+4
+version: 3.1.0+5
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -48,6 +48,7 @@ dependencies:
 
   # Crash reporting
   firebase_crashlytics: ^4.1.3
+  home_widget: ^0.10.0
 
 dev_dependencies:
   flutter_test:

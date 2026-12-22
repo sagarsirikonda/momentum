@@ -212,7 +212,10 @@ class _TaskEditingScreenState extends ConsumerState<TaskEditingScreen> {
       try {
         await NotificationService.instance.cancelTaskReminder(original.id);
         final reminderAt = updated.reminderAt;
-        if (reminderAt != null && !reminderAt.isBefore(DateTime.now())) {
+        // A task still waiting in carried over doesn't remind.
+        if (reminderAt != null &&
+            updated.status == TaskStatus.pending &&
+            !reminderAt.isBefore(DateTime.now())) {
           final err = await NotificationService.instance
               .scheduleTaskReminder(updated, ref.read(userSettingsProvider));
           if (err != null && err.isNotEmpty && mounted) {
