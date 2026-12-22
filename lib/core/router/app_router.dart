@@ -45,6 +45,8 @@ import '../../features/about/terms_screen.dart';
 import '../../features/about/privacy_screen.dart';
 import '../../features/about/what_is_momentum_screen.dart';
 import '../../features/about/how_to_use_screen.dart';
+import '../../features/ai/ai_ask.dart';
+import '../../features/ai/your_ai_screens.dart';
 import '../../shared/widgets/shell_scaffold.dart';
 
 // Navigator keys — one per branch so each tab keeps its own stack
@@ -211,6 +213,33 @@ final routerProvider = Provider<GoRouter>((ref) {
             customEnd: q['end'],
           );
         },
+      ),
+      GoRoute(
+        path: '/insights/ask',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, state) =>
+            AiAnswerScreen(question: (state.extra as String?) ?? ''),
+      ),
+      GoRoute(
+        path: '/insights/ai-consent',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, state) => AiConsentScreen(
+            viewOnly: state.uri.queryParameters['view'] == '1'),
+      ),
+      GoRoute(
+        path: '/settings/your-ai',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, __) => const YourAiScreen(),
+      ),
+      GoRoute(
+        path: '/settings/your-ai/provider',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, __) => const AiProviderScreen(),
+      ),
+      GoRoute(
+        path: '/settings/your-ai/model',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, __) => const AiModelScreen(),
       ),
       GoRoute(
         path: '/insights',

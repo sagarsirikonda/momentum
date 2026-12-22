@@ -193,6 +193,10 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                     onTap: () => context.push('/settings/subscription'),
                   ),
                   _SettingsItem(
+                    label: 'Your AI',
+                    onTap: () => context.push('/settings/your-ai'),
+                  ),
+                  _SettingsItem(
                     label: 'Data export',
                     onTap: () => context.push('/settings/export'),
                   ),
@@ -282,7 +286,7 @@ class _SettingsHomeScreenState extends ConsumerState<SettingsHomeScreen> {
                   const SizedBox(height: 24),
                   Center(
                     child: Text(
-                      '3.1.0',
+                      '3.2.0',
                       style: AppTextStyles.caption,
                     ),
                   ),

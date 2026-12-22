@@ -13,6 +13,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_components.dart';
+import '../ai/ai_ask.dart';
 import 'insights_data.dart';
 
 /// Insights (Pro): what the user's own history says about their habits.
@@ -59,6 +60,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final streak = ref.watch(streakProvider);
 
     final sections = <Widget>[
+      const AskYourAiCard(),
       _PeriodPills(
         periods: _periods,
         selected: _days,
@@ -122,7 +124,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             ),
             const SizedBox(height: 14),
             for (var i = 0; i < sections.length; i++) ...[
-              if (i > 0) SizedBox(height: i == 1 ? 18 : 28),
+              if (i > 0) SizedBox(height: i == 2 ? 18 : (i == 1 ? 24 : 28)),
               sections[i],
             ],
           ],
