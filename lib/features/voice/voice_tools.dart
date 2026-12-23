@@ -151,7 +151,8 @@ const _dateArg = {
 };
 const _timeArg = {
   'type': 'string',
-  'description': 'Time as HH:mm, 24-hour. The reminder is set for this time.',
+  'description':
+      'Time as HH:mm, 24-hour, in the user\'s local time, never UTC. For "in 20 minutes" call get_time first. The reminder is set for this time.',
 };
 const _effortArg = {
   'type': 'string',
@@ -160,6 +161,12 @@ const _effortArg = {
 
 /// Tools that change tasks. The read-only ones are shared with Your AI.
 const voiceTaskTools = <LiveTool>[
+  LiveTool(
+    'get_time',
+    'The time and date on the user\'s phone right now, in their time zone. '
+        'Call it whenever they ask the time or say something like "in an hour".',
+    {'type': 'object', 'properties': {}, 'required': []},
+  ),
   LiveTool(
     'list_tasks',
     'Current tasks with their ids: today, upcoming (later days) and waiting '
@@ -259,10 +266,31 @@ List<LiveTool> get allVoiceTools => [
       for (final t in aiTools) LiveTool(t.name, t.description, t.parameters),
     ];
 
+/// The phone's UTC offset, like "UTC+05:30".
+String utcOffset(Duration d) {
+  final m = d.inMinutes.abs();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return 'UTC${d.isNegative ? '-' : '+'}${two(m ~/ 60)}:${two(m % 60)}';
+}
+
+/// The phone's own clock, spelled out so the model never has to guess a zone.
+Map<String, dynamic> phoneTime(DateTime now) => {
+      'time': DateFormat('h:mm a').format(now),
+      'time24': DateFormat('HH:mm').format(now),
+      'date': DateFormat('EEEE d MMMM yyyy').format(now),
+      'timeZone': utcOffset(now.timeZoneOffset),
+    };
+
 String voiceInstructions(DateTime today, DateTime now) {
   final date = DateFormat('EEEE d MMMM yyyy').format(today);
+  final clock = phoneTime(now);
   return '''
-You are the voice of Momentum, a calm app for one person's daily tasks and routines. Today is $date (${DateFormat('yyyy-MM-dd').format(today)}); the time is ${DateFormat('HH:mm').format(now)}. A Momentum day ends at the 2:30 AM reset.
+You are the voice of Momentum, a calm app for one person's daily tasks and routines. Today is $date (${DateFormat('yyyy-MM-dd').format(today)}). A Momentum day ends at the 2:30 AM reset.
+
+Time:
+- When this conversation started, the user's phone showed ${clock['time']} on ${clock['date']}, their local time (${clock['timeZone']}).
+- You can see the phone's clock: call get_time for the time now, and before working out anything like "in an hour". Never say you can't see the time.
+- Every time the user says, every time in the tools and every time you say is in this local time. Never use or mention UTC.
 
 How to speak:
 - One or two short, natural sentences. Warm and calm, no lectures, no lists read out in full: for many items say how many and name the first few.
@@ -386,6 +414,7 @@ class VoiceTools {
       String name, Map<String, dynamic> args) async {
     try {
       return switch (name) {
+        'get_time' => phoneTime(DateTime.now()),
         'list_tasks' => _list(args),
         'add_task' => await _add(args),
         'update_task' => await _onTask(name, args, _all, _update),

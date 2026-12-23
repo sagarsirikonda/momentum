@@ -17,6 +17,23 @@ void main() {
   });
   tearDown(() => env.dispose());
 
+  test('tells the time from the phone, in its own time zone', () async {
+    final before = DateTime.now();
+    final r = await tools.run('get_time', {});
+    final now = DateTime.now();
+    String hm(DateTime d) =>
+        '${'${d.hour}'.padLeft(2, '0')}:${'${d.minute}'.padLeft(2, '0')}';
+    expect([hm(before), hm(now)], contains(r['time24']));
+    expect(r['timeZone'], utcOffset(now.timeZoneOffset));
+    expect(utcOffset(const Duration(hours: 5, minutes: 30)), 'UTC+05:30');
+    expect(utcOffset(-const Duration(hours: 3, minutes: 30)), 'UTC-03:30');
+    expect(utcOffset(Duration.zero), 'UTC+00:00');
+
+    final told = voiceInstructions(
+        DateTime(2026, 12, 23), DateTime(2026, 12, 23, 17, 42));
+    expect(told, contains('5:42 PM on Wednesday 23 December 2026'));
+  });
+
   test('adds to today by default, saves it, and undoes it', () async {
     final r = await tools.run('add_task', {'title': 'Call mom'});
     expect(r['ok'], true);

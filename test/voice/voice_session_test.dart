@@ -54,7 +54,10 @@ void main() {
             ['prebuiltVoiceConfig']['voiceName'],
         'Kore');
     final fns = s['tools'][0]['functionDeclarations'] as List;
-    expect(fns, hasLength(19));
+    expect(fns, hasLength(20));
+    expect([for (final f in fns) f['name']], contains('get_time'));
+    final told = s['systemInstruction']['parts'][0]['text'] as String;
+    expect(told, contains(utcOffset(DateTime.now().timeZoneOffset)));
     for (final f in fns) {
       final p = f['parameters'] as Map?;
       if (p == null) continue;

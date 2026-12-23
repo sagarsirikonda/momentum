@@ -305,7 +305,7 @@ class VoiceController extends StateNotifier<VoiceState> {
   Future<void> _finish(Map<String, Object?> look) async {
     // The other widgets show the change before Android may end the process.
     await HomeWidgetService.instance.flushNow();
-    if (state.live) return; // started again meanwhile
+    if (mounted && state.live) return; // started again meanwhile
     await _p.show(look);
     await _p.finish();
   }
