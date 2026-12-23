@@ -144,7 +144,7 @@ class AiConfigNotifier extends StateNotifier<AiConfig> {
   static const _kBaseUrl = 'ai_custom_base_url';
   static const _kConsented = 'ai_consented';
   static const _kRecent = 'ai_recent_questions';
-  static String _keyName(AiProvider p) => 'ai_key_${p.name}';
+  static String keyName(AiProvider p) => 'ai_key_${p.name}';
 
   AiConfigNotifier(this._prefs) : super(const AiConfig()) {
     _load();
@@ -162,14 +162,15 @@ class AiConfigNotifier extends StateNotifier<AiConfig> {
       consented: _prefs.getBool(_kConsented) ?? false,
       recentQuestions: _prefs.getStringList(_kRecent) ?? const [],
     );
-    await _refreshKey();
+    await refreshKey();
     state = state.copyWith(loaded: true);
   }
 
-  Future<void> _refreshKey() async {
+  /// Looks the key up again (Voice can change the Gemini key too).
+  Future<void> refreshKey() async {
     String? key;
     try {
-      key = await _secure.read(key: _keyName(state.provider));
+      key = await _secure.read(key: keyName(state.provider));
     } catch (_) {
       key = null; // keystore unavailable: treat as no key
     }
@@ -185,7 +186,7 @@ class AiConfigNotifier extends StateNotifier<AiConfig> {
   /// right before a request; it is never kept in app state.
   Future<String?> readKey() async {
     try {
-      return await _secure.read(key: _keyName(state.provider));
+      return await _secure.read(key: keyName(state.provider));
     } catch (_) {
       return null;
     }
@@ -197,7 +198,7 @@ class AiConfigNotifier extends StateNotifier<AiConfig> {
       provider: p,
       model: _prefs.getString('$_kModelPrefix${p.name}') ?? '',
     );
-    await _refreshKey();
+    await refreshKey();
   }
 
   Future<void> setModel(String model) async {
@@ -212,13 +213,13 @@ class AiConfigNotifier extends StateNotifier<AiConfig> {
   }
 
   Future<void> saveKey(String key) async {
-    await _secure.write(key: _keyName(state.provider), value: key.trim());
-    await _refreshKey();
+    await _secure.write(key: keyName(state.provider), value: key.trim());
+    await refreshKey();
   }
 
   Future<void> removeKey() async {
-    await _secure.delete(key: _keyName(state.provider));
-    await _refreshKey();
+    await _secure.delete(key: keyName(state.provider));
+    await refreshKey();
   }
 
   Future<void> setConsented(bool v) async {

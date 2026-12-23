@@ -47,6 +47,10 @@ class DailyResetService {
     return true;
   }
 
+  /// Whether a new day started that the app hasn't been opened for yet.
+  bool isResetPending(SharedPreferences prefs, UserSettings settings) =>
+      _missedResetTimes(prefs, DateTime.now(), settings).isNotEmpty;
+
   /// Returns every daily reset time that has passed but not yet been processed,
   /// in chronological order. Capped at 30 to avoid runaway catch-up on first
   /// install or very long absences.

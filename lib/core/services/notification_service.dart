@@ -29,8 +29,8 @@ const _actionPortName = 'momentum_task_actions';
 /// A Done / Snooze tapped on a reminder, waiting for the app to apply it.
 class PendingTaskAction {
   final String taskId;
-  final String action; // 'done' | 'snooze'
-  /// Done: when it was tapped. Snooze: the new reminder time.
+  final String action; // 'done' | 'snooze' | 'undo' (un-ticked on a widget)
+  /// Done / undo: when it was tapped. Snooze: the new reminder time.
   final DateTime at;
 
   const PendingTaskAction(this.taskId, this.action, this.at);
@@ -77,6 +77,11 @@ Future<void> _handleTaskAction(NotificationResponse response) async {
 /// widget): clears the task's reminders and queues the action for the app.
 /// Safe to call from a background isolate.
 Future<void> queueTaskAction(String taskId, String title, String action) async {
+  if (action == 'undo') {
+    // Un-ticked on a widget: nothing to cancel, just tell the app.
+    await _enqueue(PendingTaskAction(taskId, action, DateTime.now()));
+    return;
+  }
   final plugin = FlutterLocalNotificationsPlugin();
   await plugin.initialize(
     const InitializationSettings(
@@ -98,10 +103,14 @@ Future<void> queueTaskAction(String taskId, String title, String action) async {
     await _scheduleSnoozed(plugin, taskId, title, at);
   }
 
+  await _enqueue(PendingTaskAction(taskId, action, at));
+}
+
+Future<void> _enqueue(PendingTaskAction a) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
   final queue = prefs.getStringList(_pendingActionsKey) ?? <String>[];
-  queue.add(jsonEncode(PendingTaskAction(taskId, action, at).toJson()));
+  queue.add(jsonEncode(a.toJson()));
   await prefs.setStringList(_pendingActionsKey, queue);
 
   // App running? Tell it to apply the action now.

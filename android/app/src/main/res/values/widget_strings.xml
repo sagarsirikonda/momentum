@@ -9,4 +9,12 @@
     <string name="widget_score_desc">Today\'s score and your streak.</string>
     <string name="widget_quick_add_label">Momentum · Quick add</string>
     <string name="widget_quick_add_desc">Add a task for today in one tap.</string>
+    <string name="widget_voice_label">Momentum · Voice</string>
+    <string name="widget_voice_desc">Talk to Momentum here. See what it heard, then Undo or answer.</string>
+    <string name="widget_voice_mic_label">Momentum · Voice button</string>
+    <string name="widget_voice_mic_desc">Start talking in one tap.</string>
+    <string name="widget_voice_title">Talk to Momentum</string>
+    <string name="widget_voice_sub">Add, change, delete or ask</string>
+    <string name="widget_voice_hint">Tap and speak</string>
+    <string name="widget_voice_stop">Stop listening</string>
 </resources>

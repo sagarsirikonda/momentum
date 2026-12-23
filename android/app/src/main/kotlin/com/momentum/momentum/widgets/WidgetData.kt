@@ -149,11 +149,11 @@ fun readWidgetState(prefs: SharedPreferences, now: Long = System.currentTimeMill
 }
 
 /**
- * Marks a task done in the stored snapshot, so the widgets show the tick at
- * once. The app applies the real completion (score, streak, sync) itself and
+ * Marks a task done (or not done) in the stored snapshot, so the widgets show
+ * it at once. The app applies the real change (score, streak, sync) itself and
  * then writes a fresh snapshot.
  */
-fun markDoneLocally(prefs: SharedPreferences, taskId: String): Boolean {
+fun setDoneLocally(prefs: SharedPreferences, taskId: String, done: Boolean): Boolean {
     val raw = prefs.getString(DATA_KEY, null) ?: return false
     return try {
         val o = JSONObject(raw)
@@ -161,8 +161,8 @@ fun markDoneLocally(prefs: SharedPreferences, taskId: String): Boolean {
         var changed = false
         for (i in 0 until tasks.length()) {
             val t = tasks.getJSONObject(i)
-            if (t.getString("id") == taskId && !t.optBoolean("done")) {
-                t.put("done", true)
+            if (t.getString("id") == taskId && t.optBoolean("done") != done) {
+                t.put("done", done)
                 changed = true
             }
         }
@@ -224,4 +224,5 @@ object WidgetLinks {
     fun task(id: String) = "momentum://task/$id"
     fun routine(id: String) = "momentum://routine/$id"
     fun done(id: String) = "momentum://done/$id"
+    fun undo(id: String) = "momentum://undo/$id"
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview for the Quick add widget: a centred square, like the widget -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <TextView
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_gravity="center"
+        android:background="@drawable/wpv_quick_add"
+        android:gravity="center"
+        android:text="+"
+        android:textColor="#FF10182A"
+        android:textSize="30sp"
+        android:textStyle="bold"/>
+</FrameLayout>

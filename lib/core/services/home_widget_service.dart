@@ -79,6 +79,15 @@ class HomeWidgetService {
     _debounce = Timer(const Duration(milliseconds: 400), _flush);
   }
 
+  /// Writes a waiting change at once (a voice session is about to end and the
+  /// process with it).
+  Future<void> flushNow() async {
+    // Provider changes reach [schedule] in a microtask; let them.
+    await Future<void>.delayed(Duration.zero);
+    _debounce?.cancel();
+    await _flush();
+  }
+
   Future<void> _flush({bool force = false}) async {
     final input = _latest;
     if (input == null) return;
@@ -206,14 +215,15 @@ class HomeWidgetService {
   }
 }
 
-/// Runs in a background isolate when a task is ticked on a widget. The widget
-/// has already shown it as done; this clears its reminders and queues the
-/// completion for the app, exactly like Done on a reminder.
+/// Runs in a background isolate when a task is ticked (or un-ticked) on a
+/// widget. The widget has already shown the change; this queues it for the
+/// app. Done also clears the task's reminders, exactly like Done on a reminder.
 @pragma('vm:entry-point')
 Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
-  if (uri == null || uri.host != 'done' || uri.pathSegments.isEmpty) return;
+  if (uri == null || uri.pathSegments.isEmpty) return;
+  if (uri.host != 'done' && uri.host != 'undo') return;
   WidgetsFlutterBinding.ensureInitialized();
-  await queueTaskAction(uri.pathSegments.first, '', 'done');
+  await queueTaskAction(uri.pathSegments.first, '', uri.host);
 }
 
 /// Routes taps on the home screen widgets (momentum://… links) into the app.
@@ -227,14 +237,17 @@ class HomeWidgetLinks {
   static void Function(Uri uri)? _handler;
   static StreamSubscription<Uri?>? _sub;
 
+  /// One tap can be reported twice: as a click and as the launch intent.
+  static (String, DateTime)? _last;
+
   /// Call once in main(), before runApp.
   static Future<void> init() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await HomeWidget.registerInteractivityCallback(
           homeWidgetBackgroundCallback);
-      _accept(await HomeWidget.initiallyLaunchedFromHomeWidget());
       _sub ??= HomeWidget.widgetClicked.listen(_accept);
+      _accept(await HomeWidget.initiallyLaunchedFromHomeWidget());
     } catch (e) {
       debugPrint('Home widget link init failed: $e');
     }
@@ -242,12 +255,26 @@ class HomeWidgetLinks {
 
   static void _accept(Uri? uri) {
     if (uri == null || uri.scheme != 'momentum') return;
+    final now = DateTime.now();
+    if (_last case (final last, final at)
+        when last == '$uri' && now.difference(at) < const Duration(seconds: 1)) {
+      return;
+    }
+    _last = ('$uri', now);
     final h = _handler;
     if (h != null) {
       h(uri);
     } else {
       _pending = uri;
     }
+  }
+
+  /// The app opened on an engine a voice session had already started, so the
+  /// tap that opened it hasn't been seen by [init].
+  static Future<void> recheck() async {
+    try {
+      _accept(await HomeWidget.initiallyLaunchedFromHomeWidget());
+    } catch (_) {}
   }
 
   static void attach(void Function(Uri uri) handler) {

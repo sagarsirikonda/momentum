@@ -47,6 +47,7 @@ import '../../features/about/what_is_momentum_screen.dart';
 import '../../features/about/how_to_use_screen.dart';
 import '../../features/ai/ai_ask.dart';
 import '../../features/ai/your_ai_screens.dart';
+import '../../features/voice/voice_screens.dart';
 import '../../shared/widgets/shell_scaffold.dart';
 
 // Navigator keys — one per branch so each tab keeps its own stack
@@ -240,6 +241,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/settings/your-ai/model',
         parentNavigatorKey: _rootNavKey,
         builder: (_, __) => const AiModelScreen(),
+      ),
+      GoRoute(
+        path: '/voice/setup',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, __) => const VoiceSetupScreen(),
+      ),
+      GoRoute(
+        path: '/voice/consent',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, s) => VoiceConsentScreen(
+            viewOnly: s.uri.queryParameters['view'] == '1'),
+      ),
+      GoRoute(
+        path: '/settings/voice',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, __) => const VoiceSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/settings/voice/sound',
+        parentNavigatorKey: _rootNavKey,
+        builder: (_, __) => const VoiceSoundScreen(),
       ),
       GoRoute(
         path: '/insights',

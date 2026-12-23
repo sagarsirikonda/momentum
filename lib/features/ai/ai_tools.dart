@@ -173,20 +173,23 @@ class AiData {
     required this.today,
   });
 
-  factory AiData.read(WidgetRef ref) {
-    final active = ref.read(routinesProvider);
+  factory AiData.read(WidgetRef ref) => AiData.from(ref.read);
+
+  /// [read] is `ref.read` or a ProviderContainer's `read` (voice has no ref).
+  factory AiData.from(T Function<T>(ProviderListenable<T>) read) {
+    final active = read(routinesProvider);
     final archived = HiveService.instance.getArchivedRoutines();
     return AiData(
-      logs: ref.read(dailyLogsProvider),
-      tasks: ref.read(tasksProvider),
+      logs: read(dailyLogsProvider),
+      tasks: read(tasksProvider),
       routines: [...active, ...archived],
-      templates: ref.read(repeatTemplatesProvider),
-      recovery: ref.read(recoveryTasksProvider),
-      streak: ref.read(streakProvider),
-      score: ref.read(scoreProvider),
-      todayTasks: ref.read(todayTasksProvider),
-      todayRoutines: ref.read(todayRoutinesProvider),
-      carried: ref.read(carriedOverTasksProvider),
+      templates: read(repeatTemplatesProvider),
+      recovery: read(recoveryTasksProvider),
+      streak: read(streakProvider),
+      score: read(scoreProvider),
+      todayTasks: read(todayTasksProvider),
+      todayRoutines: read(todayRoutinesProvider),
+      carried: read(carriedOverTasksProvider),
       today: momentumToday(),
     );
   }
@@ -215,6 +218,8 @@ class AiToolRunner {
 
   /// Loose name match: same letters ignoring case/spaces/dashes, one inside
   /// the other, or a shared word of 3+ letters ("workout" ~ "Morning workout").
+  static bool matches(String query, String name) => _matches(query, name);
+
   static bool _matches(String query, String name) {
     final q = _norm(query), n = _norm(name);
     if (q.isEmpty || n.isEmpty) return false;

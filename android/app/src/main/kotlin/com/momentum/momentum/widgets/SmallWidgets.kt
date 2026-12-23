@@ -317,21 +317,28 @@ class ScoreWidgetReceiver : HomeWidgetGlanceWidgetReceiver<ScoreWidget>() {
 
 // ── Quick add ─────────────────────────────────────────────────────────────────
 
-/** One tap opens New task (Add to today is on by default). */
+/**
+ * One tap opens New task (Add to today is on by default). Home screen cells
+ * are often taller than wide, so the button is a centred square, not a fill.
+ */
 class QuickAddWidget : GlanceAppWidget() {
     override val stateDefinition = HomeWidgetGlanceStateDefinition()
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            Box(
-                modifier = GlanceModifier.fillMaxSize().cornerRadius(22.dp).background(WColors.accent)
-                    .clickable(openApp(context, WidgetLinks.ADD)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "+",
-                    style = wText(WColors.onAccent, 30.sp, FontWeight.Bold, align = TextAlign.Center),
-                )
+            val side = minOf(LocalSize.current.width, LocalSize.current.height)
+            Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = GlanceModifier.size(side).cornerRadius(22.dp).background(WColors.accent)
+                        .clickable(openApp(context, WidgetLinks.ADD)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "+",
+                        style = wText(WColors.onAccent, 30.sp, FontWeight.Bold, align = TextAlign.Center),
+                    )
+                }
             }
         }
     }

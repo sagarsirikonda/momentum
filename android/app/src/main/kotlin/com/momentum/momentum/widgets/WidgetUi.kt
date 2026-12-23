@@ -80,23 +80,30 @@ fun openApp(context: Context, link: String): Action =
     actionStartActivity<MainActivity>(context, Uri.parse(link))
 
 private val TaskIdKey = ActionParameters.Key<String>("taskId")
+private val DoneKey = ActionParameters.Key<Boolean>("done")
 
 /** Tick / Done on a widget. */
 fun completeTask(id: String): Action =
-    actionRunCallback<CompleteTaskAction>(actionParametersOf(TaskIdKey to id))
+    actionRunCallback<SetTaskDoneAction>(actionParametersOf(TaskIdKey to id, DoneKey to true))
+
+/** Tapping the tick of a done task on a widget: back to not done. */
+fun uncompleteTask(id: String): Action =
+    actionRunCallback<SetTaskDoneAction>(actionParametersOf(TaskIdKey to id, DoneKey to false))
 
 /**
- * Shows the task as done on every widget at once, then hands the completion
- * to the app in the background (clears its reminders and queues it, like Done
- * on a reminder). The app applies it through its normal task logic.
+ * Shows the change on every widget at once, then hands it to the app in the
+ * background (Done also clears the task's reminders, like Done on a reminder).
+ * The app applies it through its normal task logic.
  */
-class CompleteTaskAction : ActionCallback {
+class SetTaskDoneAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val id = parameters[TaskIdKey] ?: return
+        val done = parameters[DoneKey] ?: true
         val prefs = HomeWidgetPlugin.getData(context)
-        if (!markDoneLocally(prefs, id)) return
+        if (!setDoneLocally(prefs, id, done)) return
         refreshAllWidgets(context)
-        HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse(WidgetLinks.done(id))).send()
+        val link = if (done) WidgetLinks.done(id) else WidgetLinks.undo(id)
+        HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse(link)).send()
     }
 }
 

@@ -34,9 +34,9 @@ class AiHeader extends StatelessWidget {
   }
 }
 
-class _Label extends StatelessWidget {
+class AiLabel extends StatelessWidget {
   final String text;
-  const _Label(this.text);
+  const AiLabel(this.text, {super.key});
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
@@ -46,7 +46,7 @@ class _Label extends StatelessWidget {
       );
 }
 
-class _Tile extends StatelessWidget {
+class AiTile extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Color? subtitleColor;
@@ -55,7 +55,8 @@ class _Tile extends StatelessWidget {
   final Widget? trailing;
   final bool chevron;
 
-  const _Tile({
+  const AiTile({
+    super.key,
     required this.title,
     this.subtitle,
     this.subtitleColor,
@@ -104,10 +105,10 @@ class _Tile extends StatelessWidget {
   }
 }
 
-class _Note extends StatelessWidget {
+class AiNote extends StatelessWidget {
   final IconData icon;
   final String text;
-  const _Note(this.icon, this.text);
+  const AiNote(this.icon, this.text, {super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -284,7 +285,7 @@ class _YourAiScreenState extends ConsumerState<YourAiScreen> {
               trailing: AppTag('PRO', tone: TagTone.violet),
             ),
             const SizedBox(height: 14),
-            const _Note(
+            const AiNote(
               Icons.lock_outline_rounded,
               'Your data goes straight from this phone to the provider you choose, '
               'with your own key. Momentum has no server in between and never sees it.',
@@ -303,9 +304,9 @@ class _YourAiScreenState extends ConsumerState<YourAiScreen> {
                 onPressed: () => context.push('/settings/subscription'),
               ),
             ] else ...[
-              const _Label('Connection'),
+              const AiLabel('Connection'),
               GroupCard(children: [
-                _Tile(
+                AiTile(
                   title: 'Provider',
                   subtitle: cfg.provider.label,
                   chevron: true,
@@ -315,7 +316,7 @@ class _YourAiScreenState extends ConsumerState<YourAiScreen> {
                   },
                 ),
                 if (cfg.provider == AiProvider.custom)
-                  _Tile(
+                  AiTile(
                     title: 'Base URL',
                     subtitle: cfg.customBaseUrl.isEmpty
                         ? 'Not set'
@@ -326,7 +327,7 @@ class _YourAiScreenState extends ConsumerState<YourAiScreen> {
                     chevron: true,
                     onTap: _editUrl,
                   ),
-                _Tile(
+                AiTile(
                   title: 'API key',
                   subtitle: !cfg.loaded
                       ? '…'
@@ -341,7 +342,7 @@ class _YourAiScreenState extends ConsumerState<YourAiScreen> {
                       style: AppTextStyles.labelLarge
                           .copyWith(color: AppColors.accentText)),
                 ),
-                _Tile(
+                AiTile(
                   title: 'Model',
                   subtitle: cfg.effectiveModel.isEmpty
                       ? 'Not set'
@@ -354,7 +355,7 @@ class _YourAiScreenState extends ConsumerState<YourAiScreen> {
                     if (mounted) setState(() => _testText = null);
                   },
                 ),
-                _Tile(
+                AiTile(
                   title: 'Test connection',
                   subtitle: _testText ?? 'Check provider, model and key',
                   subtitleColor: _testColor,
@@ -369,23 +370,23 @@ class _YourAiScreenState extends ConsumerState<YourAiScreen> {
                       : null,
                 ),
               ]),
-              const _Label('Privacy'),
+              const AiLabel('Privacy'),
               GroupCard(children: [
-                _Tile(
+                AiTile(
                   title: 'What gets sent',
                   subtitle: 'What your AI can see, and where it goes',
                   chevron: true,
                   onTap: () => context.push('/insights/ai-consent?view=1'),
                 ),
                 if (cfg.recentQuestions.isNotEmpty)
-                  _Tile(
+                  AiTile(
                     title: 'Clear recent questions',
                     subtitle: 'Only your questions are kept, never answers',
                     onTap: () =>
                         ref.read(aiConfigProvider.notifier).clearRecent(),
                   ),
                 if (cfg.hasKey)
-                  _Tile(
+                  AiTile(
                     title: 'Remove key from this phone',
                     titleColor: AppColors.error,
                     onTap: _removeKey,
@@ -531,7 +532,7 @@ class _AiProviderScreenState extends ConsumerState<AiProviderScreen> {
                   const SizedBox(height: 14),
                   GroupCard(children: [
                     for (final p in AiProvider.values)
-                      _Tile(
+                      AiTile(
                         title: p.label,
                         subtitle: p.note,
                         onTap: () => setState(() => _picked = p),
@@ -547,7 +548,7 @@ class _AiProviderScreenState extends ConsumerState<AiProviderScreen> {
                       ),
                   ]),
                   if (_picked == AiProvider.custom) ...[
-                    const _Label('Base URL (OpenAI-compatible)'),
+                    const AiLabel('Base URL (OpenAI-compatible)'),
                     TextField(
                       controller: _url,
                       keyboardType: TextInputType.url,
@@ -680,7 +681,7 @@ class _AiModelScreenState extends ConsumerState<AiModelScreen> {
               style: AppTextStyles.caption
                   .copyWith(color: AppColors.textMuted, height: 1.45),
             ),
-            _Label('From ${cfg.provider.shortLabel}'),
+            AiLabel('From ${cfg.provider.shortLabel}'),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(24),
@@ -698,7 +699,7 @@ class _AiModelScreenState extends ConsumerState<AiModelScreen> {
             else
               GroupCard(children: [
                 for (final m in shown)
-                  _Tile(
+                  AiTile(
                     title: m,
                     onTap: () => _save(m),
                     trailing: m == cfg.effectiveModel

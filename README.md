@@ -23,7 +23,7 @@
 <p align="center">
   <img alt="Platform: Android" src="https://img.shields.io/badge/platform-Android-568BFF?style=flat-square">
   <img alt="Built with Flutter" src="https://img.shields.io/badge/built%20with-Flutter-78A2FF?style=flat-square">
-  <img alt="Version 3.2.0" src="https://img.shields.io/badge/version-3.2.0-B5A0FF?style=flat-square">
+  <img alt="Version 3.3.0" src="https://img.shields.io/badge/version-3.3.0-B5A0FF?style=flat-square">
 </p>
 
 ---
@@ -167,7 +167,7 @@ Momentum makes those moments visible and manageable, without turning them into a
 
 ## Project status
 
-Momentum is under active development. Version **3.2.0** is the current build.
+Momentum is under active development. Version **3.3.0** is the current build.
 
 The screenshots and prototype reflect the app at the time they were made. Features, screens and implementation details may change.
 

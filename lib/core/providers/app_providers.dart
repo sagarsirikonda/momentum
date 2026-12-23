@@ -199,6 +199,27 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
     }
   }
 
+  /// Puts [task] in place exactly as given (added if it isn't there) and lines
+  /// its reminders up with it. Voice uses this for its changes and for Undo.
+  /// [streak] re-checks today's streak, as ticking a task does.
+  Future<void> applyVersion(TaskModel task, {bool streak = false}) async {
+    if (!_active) return;
+    if (state.any((t) => t.id == task.id)) {
+      await updateTask(task);
+    } else {
+      await addTask(task);
+    }
+    await NotificationService.instance.cancelTaskReminder(task.id);
+    final reminder = task.reminderAt;
+    if (task.status == TaskStatus.pending &&
+        reminder != null &&
+        reminder.isAfter(DateTime.now())) {
+      await NotificationService.instance.scheduleTaskReminder(
+          task, HiveService.instance.getSettings() ?? const UserSettings());
+    }
+    if (streak) _evaluateStreak();
+  }
+
   Future<void> clearAll() async {
     if (!_active) return;
     state = [];
@@ -255,6 +276,18 @@ class TasksNotifier extends StateNotifier<List<TaskModel>> {
       completedAt: at,
     ));
     await NotificationService.instance.cancelTaskReminder(id);
+    _evaluateStreak();
+  }
+
+  /// A done task un-ticked on a home screen widget: back to pending, like
+  /// un-ticking it in the app. Ignored if it isn't done any more.
+  Future<void> uncompleteFromWidget(String id) async {
+    final task = state.where((t) => t.id == id).firstOrNull;
+    if (task == null || task.status != TaskStatus.completed) return;
+    await updateTask(task.copyWith(
+      status: TaskStatus.pending,
+      clearCompletedAt: true,
+    ));
     _evaluateStreak();
   }
 
@@ -891,3 +924,33 @@ final homeWidgetSyncProvider = Provider<void>((ref) {
     recoveryPoints: score.recoveryPoints,
   ));
 });
+
+// ── Actions tapped outside the app ────────────────────────────────────────────
+
+bool _applyingPendingActions = false;
+
+/// Applies Done / Snooze / un-tick from reminder notifications and home screen
+/// widgets (queued by background handlers) through the normal task logic.
+/// [read] is `ref.read` or a ProviderContainer's `read`.
+Future<void> applyPendingTaskActions(
+    T Function<T>(ProviderListenable<T>) read) async {
+  if (_applyingPendingActions) return;
+  _applyingPendingActions = true;
+  try {
+    final actions = await NotificationService.takePendingActions(
+        read(sharedPreferencesProvider));
+    if (actions.isEmpty) return;
+    final tasks = read(tasksProvider.notifier);
+    for (final a in actions) {
+      if (a.action == 'done') {
+        await tasks.completeFromReminder(a.taskId, a.at);
+      } else if (a.action == 'snooze') {
+        await tasks.snoozeReminder(a.taskId, a.at);
+      } else if (a.action == 'undo') {
+        await tasks.uncompleteFromWidget(a.taskId);
+      }
+    }
+  } finally {
+    _applyingPendingActions = false;
+  }
+}

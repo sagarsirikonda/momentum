@@ -181,7 +181,7 @@ private fun TaskRow(context: Context, task: WTask, missed: Boolean) {
         // The circle is the tick target; padding makes it easy to hit.
         Box(
             modifier = GlanceModifier.padding(top = 6.dp, bottom = 6.dp, end = 10.dp)
-                .clickable(if (task.done) openApp(context, WidgetLinks.OPEN) else completeTask(task.id)),
+                .clickable(if (task.done) uncompleteTask(task.id) else completeTask(task.id)),
         ) {
             CheckCircle(task.done)
         }

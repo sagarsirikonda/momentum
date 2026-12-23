@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 1x1 voice widget. The square drawings keep it square in any cell. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/voice_mic_root" android:layout_width="match_parent" android:layout_height="match_parent">
+        <ImageView android:id="@+id/voice_mic_idle" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square"/>
+        <ViewFlipper android:id="@+id/voice_mic_blue" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:autoStart="true" android:flipInterval="95" android:visibility="gone" android:importantForAccessibility="noHideDescendants">
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_blue_0"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_blue_1"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_blue_2"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_blue_3"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_blue_4"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_blue_5"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_blue_6"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_blue_7"/>
+        </ViewFlipper>
+        <ViewFlipper android:id="@+id/voice_mic_violet" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:autoStart="true" android:flipInterval="95" android:visibility="gone" android:importantForAccessibility="noHideDescendants">
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_violet_0"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_violet_1"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_violet_2"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_violet_3"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_violet_4"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_violet_5"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_violet_6"/>
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/voice_square_violet_7"/>
+        </ViewFlipper>
+</FrameLayout>

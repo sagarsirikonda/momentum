@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +25,10 @@ import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_components.dart';
 import '../../core/utils/momentum_day.dart';
 import '../../shared/widgets/scaffold_with_nav.dart';
+import '../voice/voice_config.dart';
+import '../voice/voice_controller.dart';
+import '../voice/voice_platform.dart';
+import '../voice/voice_sheet.dart';
 
 class TodayViewScreen extends ConsumerStatefulWidget {
   const TodayViewScreen({super.key});
@@ -46,32 +51,41 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
       if (mounted) context.go('/home');
     };
     NotificationService.onPendingActions = _applyReminderActions;
-    _lifecycle = AppLifecycleListener(onResume: _applyReminderActions);
+    _lifecycle = AppLifecycleListener(onResume: () {
+      _applyReminderActions();
+      _joinVoice();
+    });
   }
 
   AppLifecycleListener? _lifecycle;
-  bool _applyingActions = false;
+  bool _micVisible = true;
+
+  /// The voice widget was listening when the app was opened: carry on here.
+  void _joinVoice() {
+    final voice = ref.read(voiceControllerProvider);
+    if (mounted && voice.live && voice.onWidget) openVoice(context, ref);
+  }
+
+  /// The mic steps aside while scrolling down and returns on the way up.
+  bool _onScroll(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final show = switch (n.direction) {
+      ScrollDirection.reverse => false,
+      ScrollDirection.forward => true,
+      ScrollDirection.idle => _micVisible,
+    };
+    if (show != _micVisible) setState(() => _micVisible = show);
+    return false;
+  }
 
   /// Applies Done / Snooze tapped on reminder notifications (queued by the
   /// background handler) through the normal task logic.
   Future<void> _applyReminderActions() async {
-    if (_applyingActions || !mounted) return;
-    _applyingActions = true;
+    if (!mounted) return;
     try {
-      final actions = await NotificationService.takePendingActions(
-          ref.read(sharedPreferencesProvider));
-      final tasks = ref.read(tasksProvider.notifier);
-      for (final a in actions) {
-        if (a.action == 'done') {
-          await tasks.completeFromReminder(a.taskId, a.at);
-        } else if (a.action == 'snooze') {
-          await tasks.snoozeReminder(a.taskId, a.at);
-        }
-      }
+      await applyPendingTaskActions(ref.read);
     } catch (e, stack) {
       debugPrint('_applyReminderActions failed: $e\n$stack');
-    } finally {
-      _applyingActions = false;
     }
   }
 
@@ -198,7 +212,10 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
 
     // Startup is done: act on a pending home screen widget tap (and any
     // later ones while the app is open).
-    if (mounted) HomeWidgetLinks.attach(_openFromWidget);
+    if (mounted) {
+      HomeWidgetLinks.attach(_openFromWidget);
+      _joinVoice();
+    }
   }
 
   /// Opens the screen a home screen widget tap points at (momentum://…).
@@ -209,6 +226,9 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
       case 'add':
         context.go('/home');
         context.push('/tasks/create');
+      case 'voice':
+        context.go('/home');
+        openVoice(context, ref);
       case 'task':
         context.go('/home');
         if (id != null) context.push('/tasks/$id');
@@ -505,25 +525,40 @@ class _TodayViewScreenState extends ConsumerState<TodayViewScreen> {
       ],
     ];
 
+    final showMic =
+        VoicePlatform.supported && ref.watch(voiceConfigProvider).micOnToday;
+
     return ScaffoldWithNav(
       showNav: false,
       child: SafeArea(
-        child: RefreshIndicator(
-          color: AppColors.accent,
-          backgroundColor: AppColors.surfaceElevated,
-          onRefresh: () async {
-            await Future.delayed(const Duration(milliseconds: 300));
-          },
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 40),
-            itemCount: sections.length,
-            separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 18 : 28),
-            itemBuilder: (_, i) => sections[i]
-                .animate()
-                .fadeIn(duration: 220.ms, delay: (i * 35).ms)
-                .slideY(begin: 0.03, end: 0),
+        child: Stack(children: [
+          NotificationListener<UserScrollNotification>(
+            onNotification: _onScroll,
+            child: RefreshIndicator(
+              color: AppColors.accent,
+              backgroundColor: AppColors.surfaceElevated,
+              onRefresh: () async {
+                await Future.delayed(const Duration(milliseconds: 300));
+              },
+              child: ListView.separated(
+                // Room to scroll the last row clear of the mic.
+                padding: EdgeInsets.fromLTRB(20, 18, 20, showMic ? 96 : 40),
+                itemCount: sections.length,
+                separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 18 : 28),
+                itemBuilder: (_, i) => sections[i]
+                    .animate()
+                    .fadeIn(duration: 220.ms, delay: (i * 35).ms)
+                    .slideY(begin: 0.03, end: 0),
+              ),
+            ),
           ),
-        ),
+          if (showMic)
+            Positioned(
+              right: 20,
+              bottom: 20,
+              child: VoiceMicButton(visible: _micVisible),
+            ),
+        ]),
       ),
     );
   }
